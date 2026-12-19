@@ -1,0 +1,2121 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1F2A44">
+<title>동네 한 컷 · 베타 프로토</title>
+<style>
+  :root {
+    --bg: #F7F5F0;
+    --card: #FFFFFF;
+    --soft: #EFECE4;
+    --navy: #1F2A44;
+    --navy-2: #2C3A5A;
+    --text: #232A38;
+    --muted: #5E6675;
+    --faint: #8B93A1;
+    --line: #E3DFD6;
+    --mint: #E6F4F1;
+    --teal: #1E7A6D;
+    --teal-deep: #145C52;
+    --amber: #D9822B;
+    --amber-soft: #FDF1E3;
+    --amber-deep: #8A4E0E;
+    --coral: #D94E41;
+    --coral-deep: #B4372B;
+    --coral-soft: #FBEAE7;
+    --radius: 20px;
+    --radius-sm: 12px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    font-size: 15px; line-height: 1.5;
+    word-break: keep-all; overflow-wrap: break-word;
+    font-variant-numeric: tabular-nums;
+    -webkit-text-size-adjust: 100%;
+  }
+  body { min-height: 100dvh; }
+  body.locked-scroll { overflow: hidden; }
+  button { font-family: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  h1, h2, h3, p, ul, ol, li { margin: 0; padding: 0; }
+  ul, ol { list-style: none; }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+  /* role palette */
+  .role-prophet  { --rc: #D9822B; --rc-soft: #FDF1E3; --rc-deep: #8A4E0E; }
+  .role-columbus { --rc: #1E7A6D; --rc-soft: #E6F4F1; --rc-deep: #145C52; }
+  .role-pioneer  { --rc: #1F2A44; --rc-soft: #E9EDF5; --rc-deep: #1F2A44; }
+  .role-lord     { --rc: #D94E41; --rc-soft: #FBEAE7; --rc-deep: #A63328; }
+
+  #app {
+    width: 100%; max-width: 560px; margin: 0 auto;
+    min-height: 100dvh;
+    padding-bottom: calc(86px + env(safe-area-inset-bottom));
+  }
+
+  /* ---------- header ---------- */
+  .topbar {
+    position: sticky; top: 0; z-index: 40;
+    background: var(--navy); color: #fff;
+    padding: calc(8px + env(safe-area-inset-top)) 14px 10px;
+    border-radius: 0 0 20px 20px;
+    box-shadow: 0 2px 12px rgba(18, 26, 46, .2);
+  }
+  .top-row { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+  .brand { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+  .brand strong { font-size: 19px; font-weight: 800; letter-spacing: -0.02em; white-space: nowrap; }
+  .brand small { font-size: 10.5px; color: #B7C4D8; letter-spacing: .03em; white-space: nowrap; }
+  .top-spacer { flex: 1; min-width: 0; }
+  .lv-pill {
+    display: inline-flex; align-items: center; gap: 4px;
+    background: rgba(255, 255, 255, .13); color: #EAF3F1;
+    border-radius: 999px; padding: 6px 11px;
+    font-size: 12px; font-weight: 800; white-space: nowrap;
+  }
+  .lv-pill i { font-style: normal; color: #8FE0D0; }
+  .invite-btn {
+    min-height: 44px; padding: 0 14px; border-radius: 999px;
+    background: var(--coral-deep); color: #fff;
+    font-size: 13px; font-weight: 800; white-space: nowrap;
+    transition: transform .12s ease-out;
+  }
+  .invite-btn:active { transform: scale(.96); }
+  .xp-row { display: flex; align-items: center; gap: 8px; margin-top: 5px; min-height: 26px; }
+  .xp-track { flex: 1; height: 8px; border-radius: 999px; background: rgba(255, 255, 255, .18); overflow: hidden; min-width: 40px; }
+  .xp-fill { height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg, #1E7A6D, #6FD0BE); transition: width .55s cubic-bezier(.2, .8, .2, 1); }
+  .xp-label { font-size: 11.5px; color: #C9D4E4; font-weight: 700; white-space: nowrap; }
+  .booster-pill {
+    display: inline-flex; align-items: center; min-height: 26px; padding: 0 9px;
+    border-radius: 999px; background: var(--coral-deep); color: #fff;
+    font-size: 11px; font-weight: 800; white-space: nowrap;
+  }
+  .booster-pill[hidden] { display: none; }
+
+  /* ---------- layout ---------- */
+  .content { padding: 12px 12px 24px; }
+  .tab-panel { display: none; }
+  .tab-panel.is-active { display: block; animation: fadeIn .18s ease-out; }
+
+  /* ---------- common bits ---------- */
+  .card { background: var(--card); border-radius: var(--radius); padding: 14px; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    min-height: 48px; padding: 0 16px; border-radius: 14px;
+    font-size: 15px; font-weight: 800; letter-spacing: -0.01em; text-align: center;
+    transition: transform .12s ease-out, opacity .12s ease-out;
+  }
+  .btn:active:not(:disabled) { transform: scale(.97); }
+  .btn.block { display: flex; width: 100%; }
+  .btn.lg { min-height: 54px; font-size: 16px; }
+  .btn.sm { min-height: 44px; padding: 0 12px; font-size: 12.5px; border-radius: 12px; white-space: nowrap; }
+  .btn:disabled, .btn.is-disabled { opacity: .5; }
+  .btn-primary { background: var(--navy); color: #fff; }
+  .btn-teal { background: var(--teal); color: #fff; }
+  .btn-amber { background: #FBE4C8; color: #7A440B; }
+  .btn-coral { background: var(--coral-deep); color: #fff; }
+  .btn-soft { background: var(--soft); color: var(--navy); }
+  .btn-danger { background: var(--coral-deep); color: #fff; }
+  .btn-danger-outline { background: #fff; color: var(--coral-deep); box-shadow: inset 0 0 0 1.5px #E8C5BF; }
+  .btn + .btn { margin-top: 8px; }
+  .role-stamp {
+    display: inline-flex; align-items: center; gap: 3px;
+    background: var(--rc-soft); color: var(--rc-deep);
+    font-size: 12px; font-weight: 800; padding: 4px 9px; border-radius: 999px; white-space: nowrap;
+    vertical-align: middle;
+  }
+  .role-stamp.sm { font-size: 10.5px; padding: 2px 7px; }
+  .zone-chip {
+    display: inline-flex; align-items: center;
+    background: var(--soft); color: var(--navy);
+    font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 999px; white-space: nowrap;
+  }
+  .tag { display: inline-flex; align-items: center; font-size: 10.5px; font-weight: 800; padding: 2px 7px; border-radius: 999px; white-space: nowrap; }
+  .tag-mine { background: var(--mint); color: var(--teal-deep); }
+  .tag-gold { background: var(--amber-soft); color: var(--amber-deep); }
+  .sec-title { font-size: 15px; font-weight: 800; color: var(--navy); letter-spacing: -0.01em; display: flex; align-items: center; gap: 6px; }
+  .sec-cap { font-size: 11px; font-weight: 600; color: var(--muted); }
+  .sec-desc { font-size: 13px; color: var(--muted); line-height: 1.55; margin-top: 6px; }
+  .page-title { font-size: 21px; font-weight: 800; color: var(--navy); letter-spacing: -0.02em; }
+  .page-sub { font-size: 12.5px; color: var(--muted); margin-top: 3px; line-height: 1.45; }
+  .photo-svg, .photo-img { width: 100%; height: 100%; display: block; object-fit: cover; }
+
+  /* ---------- map tab ---------- */
+  .starter-bar {
+    background: var(--card); border-radius: 16px; padding: 8px 10px;
+    display: flex; align-items: center; gap: 8px; margin-bottom: 8px;
+  }
+  .starter-cap { font-size: 11px; font-weight: 800; color: var(--navy); line-height: 1.25; flex: none; }
+  .starter-cap span { display: block; font-size: 9.5px; font-weight: 600; color: var(--muted); }
+  .starter-chips { display: flex; gap: 6px; flex: 1; min-width: 0; }
+  .start-chip {
+    flex: 1; min-height: 44px; border-radius: 12px; padding: 0 4px;
+    font-size: 12.5px; font-weight: 800; white-space: nowrap;
+    display: inline-flex; align-items: center; justify-content: center; gap: 3px;
+    background: var(--soft); color: var(--muted);
+    transition: transform .12s ease-out, background .15s ease-out, color .15s ease-out;
+  }
+  .start-chip:active { transform: scale(.96); }
+  .start-chip.is-starter { background: var(--navy); color: #fff; }
+  .start-chip.is-open { background: var(--mint); color: var(--teal-deep); }
+  .start-chip.is-locked { color: var(--muted); }
+
+  .map-card { background: var(--card); border-radius: var(--radius); overflow: hidden; }
+  .map { position: relative; width: 100%; aspect-ratio: 400 / 440; background: #EFECE4; touch-action: none; overflow: hidden; }
+  .map-viewport { position: absolute; inset: 0; overflow: hidden; }
+  .map-world { position: absolute; inset: 0; transform-origin: 50% 50%; transition: transform .18s ease-out; }
+  .map-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+  .zone-zone { stroke-width: 1.6; stroke-dasharray: 5 5; transition: fill .5s ease, stroke .5s ease; }
+  .map:not(.locked-deokgye) .zone-deokgye { fill: #E3F2EE; stroke: #1E7A6D; stroke-opacity: .42; }
+  .map:not(.locked-pyeongsan) .zone-pyeongsan { fill: #E3F2EE; stroke: #1E7A6D; stroke-opacity: .42; }
+  .map:not(.locked-seochang) .zone-seochang { fill: #E3F2EE; stroke: #1E7A6D; stroke-opacity: .42; }
+  .map.locked-deokgye .zone-deokgye, .map.locked-pyeongsan .zone-pyeongsan, .map.locked-seochang .zone-seochang { fill: #E2E7EC; stroke: #9AA7B4; stroke-opacity: .55; }
+
+  .fog { opacity: 0; transition: opacity .9s ease; pointer-events: none; }
+  .map.locked-deokgye .fog-deokgye, .map.locked-pyeongsan .fog-pyeongsan, .map.locked-seochang .fog-seochang { opacity: 1; }
+  .fog-base { fill: #DDE4EA; fill-opacity: .8; }
+
+  .pin-layer, .zone-layer { position: absolute; inset: 0; }
+  .zone-layer { pointer-events: none; }
+  .zone-tag { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: row; align-items: center; gap: 4px; white-space: nowrap; }
+  .zone-name { font-size: 15px; font-weight: 800; letter-spacing: -0.02em; color: rgba(31, 42, 68, .6); text-shadow: 0 1px 0 rgba(255, 255, 255, .5); }
+  .zone-lock {
+    font-size: 10.5px; font-weight: 800; color: var(--amber-deep);
+    background: var(--amber-soft); border: 1px solid rgba(217, 130, 43, .55);
+    padding: 1px 7px; border-radius: 999px; white-space: nowrap;
+    opacity: 0; transform: translateY(-3px); transition: opacity .35s ease, transform .35s ease;
+  }
+  .map.locked-deokgye .zone-tag[data-zone="deokgye"] .zone-lock,
+  .map.locked-pyeongsan .zone-tag[data-zone="pyeongsan"] .zone-lock,
+  .map.locked-seochang .zone-tag[data-zone="seochang"] .zone-lock { opacity: 1; transform: none; }
+
+  .pin {
+    position: absolute; width: 44px; height: 44px;
+    transform: translate(-50%, -50%);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 2;
+  }
+  .pin-dot {
+    width: 34px; height: 34px; border-radius: 50%;
+    background: #fff; border: 2.5px solid var(--rc);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px; line-height: 1;
+    box-shadow: 0 3px 9px rgba(31, 42, 68, .28);
+    transition: transform .14s ease-out;
+  }
+  .pin:active .pin-dot { transform: scale(.9); }
+  .pin.state-waiting .pin-dot { border-style: dashed; }
+  .pin.state-open .pin-dot { background: #FFF7EA; animation: pinPulse 1.7s ease-in-out infinite; }
+  .pin.is-mine .pin-dot { box-shadow: 0 0 0 3px var(--rc-soft), 0 3px 9px rgba(31, 42, 68, .28); }
+  .pin.is-locked .pin-dot { filter: grayscale(.45); opacity: .92; }
+  .pin-label {
+    position: absolute; top: 40px; left: 50%; transform: translateX(-50%);
+    background: rgba(255, 255, 255, .93); color: var(--navy);
+    font-size: 10.5px; font-weight: 800; padding: 1px 6px; border-radius: 999px;
+    white-space: nowrap; box-shadow: 0 1px 3px rgba(31, 42, 68, .16);
+    pointer-events: none;
+  }
+  .pin[data-lab="top"] .pin-label { top: auto; bottom: 40px; }
+  .pin-mine {
+    position: absolute; top: 1px; right: 1px; width: 15px; height: 15px;
+    border-radius: 50%; background: var(--rc); color: #fff; font-size: 8px;
+    display: grid; place-items: center; pointer-events: none;
+  }
+  .pin-lock { position: absolute; left: 1px; top: 1px; font-size: 10px; line-height: 1; pointer-events: none; }
+
+  @keyframes pinPulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(217, 130, 43, .5), 0 3px 9px rgba(31, 42, 68, .28); }
+    50% { box-shadow: 0 0 0 8px rgba(217, 130, 43, 0), 0 3px 9px rgba(31, 42, 68, .28); }
+  }
+
+  .map-controls { position: absolute; top: 10px; right: 10px; display: flex; flex-direction: column; gap: 6px; z-index: 5; }
+  .map-controls button {
+    width: 44px; height: 44px; border-radius: 13px; background: rgba(255, 255, 255, .95);
+    color: var(--navy); font-size: 19px; font-weight: 800;
+    box-shadow: 0 2px 8px rgba(31, 42, 68, .2);
+    display: grid; place-items: center;
+  }
+  .map-controls button:active { transform: scale(.94); }
+
+  .map-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 8px 10px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 3px 8px; min-width: 0; }
+  .leg { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 800; color: var(--navy); white-space: nowrap; }
+  .leg i { width: 8px; height: 8px; border-radius: 50%; background: var(--rc); display: inline-block; }
+  .legend-help { min-height: 36px; padding: 0 10px; border-radius: 999px; background: var(--soft); color: var(--navy); font-size: 11.5px; font-weight: 800; white-space: nowrap; }
+
+  .map-cta { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+  .map-hint { font-size: 12px; color: var(--muted); line-height: 1.5; margin: 10px 4px 0; }
+  .map-hint b { color: var(--navy); }
+
+  /* ---------- quest tab ---------- */
+  .section-head { margin: 4px 2px 10px; }
+  .seg { display: flex; gap: 6px; background: var(--soft); padding: 4px; border-radius: 999px; margin-bottom: 10px; }
+  .seg-btn {
+    flex: 1; min-height: 44px; border-radius: 999px;
+    font-size: 13.5px; font-weight: 800; color: var(--muted);
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    transition: background .15s ease, color .15s ease;
+  }
+  .seg-btn span { font-size: 11px; font-weight: 800; background: rgba(31, 42, 68, .1); border-radius: 999px; padding: 1px 6px; }
+  .seg-btn.is-on { background: var(--navy); color: #fff; }
+  .seg-btn.is-on span { background: rgba(255, 255, 255, .2); color: #fff; }
+  .quest-card {
+    width: 100%; display: flex; gap: 10px; align-items: center;
+    background: var(--card); border-radius: 18px; padding: 10px;
+    text-align: left; margin-bottom: 10px;
+    transition: transform .12s ease-out;
+  }
+  .quest-card:active { transform: scale(.985); }
+  .quest-card.is-locked { opacity: .94; }
+  .quest-thumb { width: 94px; height: 78px; border-radius: 12px; overflow: hidden; flex: none; position: relative; background: var(--soft); }
+  .thumb-lock {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(31, 42, 68, .38); color: #fff; font-size: 12px; font-weight: 800;
+  }
+  .quest-info { min-width: 0; flex: 1; }
+  .quest-tags { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+  .quest-title { font-size: 15px; font-weight: 800; color: var(--navy); letter-spacing: -0.01em; margin-top: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .quest-status { font-size: 12px; font-weight: 700; margin-top: 2px; line-height: 1.4; }
+  .quest-status.open { color: var(--teal-deep); }
+  .quest-status.wait { color: var(--amber-deep); }
+  .quest-status.lock { color: var(--amber-deep); }
+  .empty-card { background: var(--card); border-radius: 18px; padding: 20px 16px; text-align: center; color: var(--muted); font-size: 13.5px; line-height: 1.55; margin-bottom: 10px; }
+  .quest-note { font-size: 12px; color: var(--muted); margin: 2px 4px 0; line-height: 1.5; }
+  .quest-note b { color: var(--navy); }
+
+  /* ---------- record tab ---------- */
+  .record-hero {
+    background: var(--navy); color: #fff; border-radius: var(--radius); padding: 16px;
+    margin-bottom: 10px;
+  }
+  .record-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .record-cap { font-size: 11.5px; color: #AEBBD0; font-weight: 700; }
+  .record-name { font-size: 19px; font-weight: 800; letter-spacing: -0.02em; margin-top: 1px; }
+  .lv-badge { background: rgba(255, 255, 255, .14); color: #9BE7D8; font-size: 12.5px; font-weight: 800; padding: 6px 11px; border-radius: 999px; white-space: nowrap; }
+  .record-xp { display: flex; align-items: baseline; gap: 5px; margin-top: 8px; }
+  .record-xp strong { font-size: 36px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.05; }
+  .record-xp span { font-size: 14px; font-weight: 800; color: #AEBBD0; }
+  .record-hero .xp-track { margin-top: 8px; height: 9px; }
+  .record-next { font-size: 12px; color: #C3CEDF; margin-top: 6px; font-weight: 600; }
+  .card + .card { margin-top: 10px; }
+  .badge-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .badge-item {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 1px;
+    background: var(--soft); border-radius: 14px; padding: 10px 11px; min-width: 0;
+    opacity: .58;
+  }
+  .badge-item.is-earned { opacity: 1; background: var(--rc-soft); }
+  .badge-emoji { font-size: 20px; line-height: 1.1; }
+  .badge-name { font-size: 13.5px; font-weight: 800; color: var(--rc-deep); }
+  .badge-sub { font-size: 11px; color: var(--muted); font-weight: 600; line-height: 1.4; }
+  .my-pin { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  .my-pin-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; text-align: left; min-height: 48px; }
+  .mini-thumb { width: 54px; height: 46px; border-radius: 10px; overflow: hidden; flex: none; background: var(--soft); }
+  .my-pin-info { min-width: 0; flex: 1; display: flex; flex-direction: column; }
+  .my-pin-title { font-size: 13.5px; font-weight: 800; color: var(--navy); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .my-pin-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; font-size: 11px; color: var(--muted); font-weight: 600; margin-top: 2px; }
+  .empty-mini { font-size: 12.5px; color: var(--muted); background: var(--soft); border-radius: 12px; padding: 12px; margin-top: 8px; line-height: 1.5; }
+  .booster-card { background: var(--card); }
+  .booster-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .pill-live { font-size: 10.5px; font-weight: 800; color: #fff; background: var(--coral-deep); padding: 2px 8px; border-radius: 999px; }
+  .booster-count { font-size: 14px; font-weight: 800; color: var(--navy); margin-top: 4px; }
+  .booster-count span { font-size: 22px; letter-spacing: -0.01em; }
+  .rank-list { margin-top: 8px; }
+  .rank-row { display: flex; align-items: center; gap: 8px; min-height: 40px; font-size: 13px; }
+  .rank-no { width: 22px; text-align: center; font-weight: 800; color: var(--muted); font-size: 12px; }
+  .rank-name { flex: 1; min-width: 0; font-weight: 700; color: var(--navy); display: flex; align-items: center; gap: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rank-name em { font-style: normal; font-size: 10px; font-weight: 800; background: var(--mint); color: var(--teal-deep); border-radius: 999px; padding: 1px 6px; }
+  .rank-zone { font-size: 11px; color: var(--muted); font-weight: 600; white-space: nowrap; }
+  .rank-xp { width: 62px; text-align: right; font-weight: 800; color: var(--navy); font-size: 12.5px; white-space: nowrap; }
+  .rank-row.is-me { background: var(--mint); border-radius: 12px; padding: 0 8px; margin: 0 -8px; }
+  .record-foot { margin-top: 12px; }
+
+  /* ---------- narouter tab ---------- */
+  .nr-preview { padding: 0; overflow: hidden; }
+  .nr-bar { background: var(--navy); color: #fff; padding: 11px 14px; display: flex; align-items: center; justify-content: space-between; }
+  .nr-logo { font-size: 17px; font-weight: 800; letter-spacing: -0.02em; }
+  .nr-logo .dot { color: var(--coral); }
+  .nr-url { font-size: 11px; color: #B7C4D8; font-weight: 600; letter-spacing: .02em; }
+  .nr-body { padding: 14px 12px 16px; }
+  .nr-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 10px; padding: 0 2px; }
+  .nr-title { font-size: 20px; font-weight: 800; color: var(--navy); letter-spacing: -0.02em; }
+  .nr-sub { font-size: 11.5px; color: var(--muted); font-weight: 600; }
+  .cut-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .cut-card {
+    background: #fff; border-radius: 16px; overflow: hidden; text-align: left;
+    box-shadow: inset 0 0 0 1.5px var(--line);
+    display: flex; flex-direction: column; min-width: 0;
+    transition: transform .12s ease-out;
+  }
+  .cut-card:active { transform: scale(.98); }
+  .cut-card.is-selected { box-shadow: inset 0 0 0 2.5px var(--navy); }
+  .cut-card.is-empty { opacity: .7; }
+  .cut-photo { height: 96px; position: relative; overflow: hidden; background: var(--soft); }
+  .cut-photo .role-stamp { position: absolute; top: 6px; left: 6px; z-index: 2; }
+  .cut-lock { position: absolute; top: 6px; right: 6px; background: rgba(31, 42, 68, .8); color: #fff; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 999px; z-index: 2; }
+  .cut-empty-bg { position: absolute; inset: 0; display: grid; place-items: center; color: var(--faint); font-size: 24px; }
+  .cut-body { padding: 8px 9px 10px; min-width: 0; }
+  .cut-title { font-size: 12.5px; font-weight: 800; color: var(--navy); line-height: 1.32; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 33px; }
+  .cut-meta { font-size: 10.5px; color: var(--muted); margin-top: 3px; font-weight: 600; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 28px; }
+  .cut-action { margin-top: 10px; background: var(--bg); border-radius: 16px; padding: 12px; }
+  .cut-action-info { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; margin-bottom: 10px; }
+  .cut-action-info strong { font-size: 14.5px; font-weight: 800; color: var(--navy); letter-spacing: -0.01em; }
+  .cut-action-info > span:last-child { font-size: 12px; color: var(--muted); font-weight: 600; }
+  .nr-note { margin-top: 14px; padding: 0 2px; }
+  .nr-note h3 { font-size: 13px; font-weight: 800; color: var(--navy); margin-bottom: 4px; }
+  .nr-note p { font-size: 12px; color: var(--muted); line-height: 1.55; margin-top: 3px; }
+  .nr-note b { color: var(--navy); }
+  .nr-live { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 800; color: var(--teal-deep); background: var(--mint); border-radius: 999px; padding: 2px 8px; }
+
+  /* ---------- tabbar ---------- */
+  .tabbar {
+    position: fixed; left: 50%; transform: translateX(-50%); bottom: 0;
+    width: 100%; max-width: 560px; z-index: 60;
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    background: rgba(255, 255, 255, .97);
+    border-top: 1px solid var(--line);
+    padding: 5px 6px calc(5px + env(safe-area-inset-bottom));
+  }
+  .tab-btn {
+    min-height: 54px; border-radius: 14px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+    font-size: 10.5px; font-weight: 800; color: var(--faint);
+    transition: background .15s ease, color .15s ease;
+  }
+  .tab-btn .tab-ico { font-size: 19px; line-height: 1.1; }
+  .tab-btn.is-active { color: var(--navy); background: var(--mint); }
+
+  /* ---------- sheet & modal ---------- */
+  #sheetRoot, #modalRoot { position: fixed; inset: 0; z-index: 90; display: flex; }
+  #modalRoot { z-index: 100; align-items: center; justify-content: center; padding: 16px; }
+  #sheetRoot[hidden], #modalRoot[hidden] { display: none; }
+  .sheet-backdrop, .modal-backdrop { position: absolute; inset: 0; background: rgba(13, 18, 32, .52); animation: fadeIn .2s ease-out; }
+  .sheet {
+    position: absolute; left: 50%; bottom: 0; transform: translateX(-50%);
+    width: 100%; max-width: 560px; max-height: 88dvh;
+    background: var(--card); border-radius: 24px 24px 0 0;
+    overflow: hidden; display: flex; flex-direction: column;
+    padding-bottom: env(safe-area-inset-bottom);
+    animation: sheetUp .26s cubic-bezier(.2, .9, .25, 1) both;
+  }
+  .sheet-scroll { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .sheet-hero { position: relative; height: 206px; background: var(--soft); overflow: hidden; }
+  .sheet-hero .role-stamp { position: absolute; top: 10px; left: 10px; }
+  .sheet-hero .zone-chip { position: absolute; bottom: 10px; left: 10px; background: rgba(255, 255, 255, .92); }
+  .sheet-close, .icon-close {
+    width: 44px; height: 44px; border-radius: 50%;
+    display: grid; place-items: center; font-size: 17px; font-weight: 800;
+  }
+  .sheet-close { position: absolute; top: 8px; right: 8px; background: rgba(18, 25, 44, .58); color: #fff; }
+  .icon-close { background: var(--soft); color: var(--navy); flex: none; }
+  .sheet-body { padding: 15px 18px 24px; }
+  .sheet-title { font-size: 22px; font-weight: 800; color: var(--navy); letter-spacing: -0.02em; line-height: 1.28; }
+  .sheet-chips { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+  .sheet-meta { font-size: 12.5px; color: var(--muted); font-weight: 600; margin-top: 6px; line-height: 1.45; }
+  .sheet-memo { font-size: 15px; color: var(--text); line-height: 1.6; margin-top: 10px; background: var(--soft); border-radius: 14px; padding: 12px 14px; }
+  .stat-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
+  .stat-box { background: var(--soft); border-radius: 14px; padding: 9px 10px; min-width: 0; }
+  .stat-box .k { font-size: 11px; color: var(--muted); font-weight: 700; }
+  .stat-box .v { font-size: 15px; font-weight: 800; color: var(--navy); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lock-banner {
+    background: var(--amber-soft); color: var(--amber-deep);
+    border-radius: 14px; padding: 12px 14px; font-size: 14px; font-weight: 800; line-height: 1.45;
+  }
+  .view-note { font-size: 12.5px; color: var(--muted); margin: 8px 2px 10px; line-height: 1.5; }
+  .lock-btns .btn:first-child { margin-top: 0; }
+  .lock-btns .btn { margin-top: 8px; }
+  .cond-list { display: flex; flex-direction: column; gap: 8px; }
+  .cond { display: flex; align-items: center; gap: 10px; background: var(--soft); border-radius: 14px; padding: 10px 12px; }
+  .cond.is-done { background: var(--mint); }
+  .cond-ic { font-size: 19px; flex: none; }
+  .cond-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .cond-main strong { font-size: 13.5px; font-weight: 800; color: var(--navy); }
+  .cond-main span { font-size: 11.5px; color: var(--muted); font-weight: 600; }
+  .cond-ok { font-size: 11.5px; font-weight: 800; color: var(--teal-deep); white-space: nowrap; }
+  .act-note { font-size: 12px; color: var(--muted); line-height: 1.5; margin: 8px 2px 10px; }
+  .quest-open-box, .my-hold, .lord-box { background: var(--soft); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }
+  .quest-open-box strong, .my-hold strong { font-size: 14.5px; font-weight: 800; color: var(--navy); }
+  .quest-open-box span, .my-hold span { font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+  .quest-open-box b, .my-hold b { color: var(--navy); }
+  .my-hold { background: var(--rc-soft); }
+  .my-hold strong { color: var(--rc-deep); }
+  .lord-box { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .lord-box > div { display: flex; flex-direction: column; min-width: 0; }
+  .lord-cap { font-size: 10.5px; color: var(--muted); font-weight: 700; }
+  .lord-box strong { font-size: 13px; font-weight: 800; color: var(--navy); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .modal-card {
+    position: relative; width: 100%; max-width: 460px; max-height: 88dvh; overflow-y: auto;
+    background: var(--card); border-radius: 24px; padding: 18px;
+    animation: modalPop .22s cubic-bezier(.2, .9, .25, 1) both;
+    -webkit-overflow-scrolling: touch;
+  }
+  .modal-card.modal-sheet {
+    position: absolute; left: 50%; bottom: 0; transform: translateX(-50%);
+    width: 100%; max-width: 560px; border-radius: 24px 24px 0 0;
+    max-height: 90dvh; padding: 16px 18px calc(18px + env(safe-area-inset-bottom));
+    animation: sheetUp .26s cubic-bezier(.2, .9, .25, 1) both;
+  }
+  .modal-center { max-width: 360px; text-align: center; }
+  .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+  .modal-title { font-size: 19px; font-weight: 800; color: var(--navy); letter-spacing: -0.02em; }
+  .modal-desc { font-size: 14px; color: var(--muted); line-height: 1.55; margin: 6px 0 14px; }
+  .modal-hint { font-size: 11.5px; color: var(--muted); line-height: 1.5; margin-top: 8px; }
+  .modal-hint b { color: var(--navy); }
+  .modal-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+  .modal-actions .btn + .btn { margin-top: 0; }
+  .form-err { font-size: 12.5px; font-weight: 700; color: var(--coral-deep); background: var(--coral-soft); border-radius: 10px; padding: 8px 10px; margin-top: 8px; }
+
+  .ctx-box { background: var(--soft); border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; margin-bottom: 8px; }
+  .ctx-box strong { font-size: 14px; font-weight: 800; color: var(--navy); }
+  .ctx-box > span:last-child { font-size: 12px; color: var(--muted); line-height: 1.45; }
+  .ctx-box b { color: var(--navy); }
+  .cam-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: var(--navy); color: #fff; border-radius: 999px;
+    padding: 5px 11px; font-size: 11.5px; font-weight: 800; margin-top: 4px;
+  }
+  .cam-badge .rec { width: 8px; height: 8px; border-radius: 50%; background: #FF6B5E; }
+  .cam-badge small { color: #B7C4D8; font-weight: 600; font-size: 10.5px; }
+  .cam-preview { border-radius: 16px; overflow: hidden; height: 168px; background: var(--soft); margin-top: 8px; }
+  .cam-preview svg, .cam-preview img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .cam-empty {
+    height: 132px; border-radius: 16px; background: var(--soft); margin-top: 8px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    color: var(--muted); font-size: 12px; text-align: center; padding: 0 16px;
+  }
+  .cam-empty strong { font-size: 13.5px; color: var(--navy); }
+  .cam-btn { margin-top: 8px; cursor: pointer; }
+  .sample-cap { font-size: 11.5px; font-weight: 800; color: var(--muted); margin-top: 12px; }
+  .sample-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 6px; }
+  .sample-btn { border-radius: 14px; overflow: hidden; background: var(--soft); text-align: center; font-size: 11px; font-weight: 800; color: var(--navy); padding-bottom: 6px; box-shadow: inset 0 0 0 2px transparent; }
+  .sample-btn.is-sel { box-shadow: inset 0 0 0 2.5px var(--teal); }
+  .sample-thumb { display: block; height: 54px; overflow: hidden; }
+  .sample-thumb svg { width: 100%; height: 100%; display: block; }
+  .sample-btn > span:last-child { display: block; padding-top: 4px; }
+
+  .field { margin-top: 12px; }
+  .field label { display: block; font-size: 12px; font-weight: 800; color: var(--muted); margin-bottom: 5px; }
+  .field input[type="text"], .field textarea {
+    width: 100%; background: var(--soft); border: 2px solid transparent; border-radius: 12px;
+    padding: 11px 13px; font-family: inherit; font-size: 15px; color: var(--text); outline: none;
+  }
+  .field input[type="text"]:focus, .field textarea:focus { border-color: var(--navy); background: #fff; }
+  .field textarea { resize: none; min-height: 58px; line-height: 1.5; }
+  .zone-picker { display: flex; gap: 8px; }
+  .zone-pick { flex: 1; min-height: 44px; border-radius: 12px; background: var(--soft); color: var(--navy); font-weight: 800; font-size: 13.5px; }
+  .zone-pick.is-sel { background: var(--navy); color: #fff; }
+
+  /* invite / lvup / guide */
+  .invite-code { background: var(--mint); border-radius: 14px; padding: 11px 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .invite-code span { font-size: 12px; font-weight: 700; color: var(--teal-deep); }
+  .invite-code strong { font-size: 19px; font-weight: 800; color: var(--navy); letter-spacing: .04em; }
+  .invite-rules { margin: 12px 0; display: flex; flex-direction: column; gap: 7px; }
+  .invite-rules li { display: flex; gap: 7px; font-size: 13px; color: var(--text); line-height: 1.5; }
+  .invite-rules li span { flex: none; }
+  .invite-rules b { color: var(--navy); }
+  .boost-live { background: var(--coral-soft); border-radius: 16px; padding: 14px; text-align: center; margin-bottom: 10px; }
+  .boost-big { font-size: 17px; font-weight: 800; color: var(--coral-deep); letter-spacing: -0.01em; }
+  .boost-count { font-size: 12.5px; color: var(--muted); font-weight: 700; margin-top: 4px; }
+  .boost-count strong { font-size: 24px; color: var(--navy); letter-spacing: -0.01em; margin: 0 2px; }
+  .boost-live p { font-size: 12.5px; color: var(--text); margin-top: 4px; }
+  .boost-live b { color: var(--navy); }
+  .invite-pick-cap { font-size: 13px; font-weight: 800; color: var(--navy); margin: 10px 2px 2px; }
+  .unlock-list { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; }
+  .lvup-emoji { font-size: 44px; line-height: 1.1; }
+  .lvup-title { font-size: 24px; font-weight: 800; color: var(--navy); letter-spacing: -0.02em; margin-top: 4px; }
+  .lvup-desc { font-size: 13.5px; color: var(--muted); line-height: 1.55; margin-top: 6px; }
+  .lvup-card .unlock-list { margin-top: 14px; }
+  .role-guide { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+  .guide-row { display: flex; align-items: center; gap: 10px; background: var(--rc-soft); border-radius: 14px; padding: 10px 12px; }
+  .guide-emoji { width: 38px; height: 38px; border-radius: 50%; background: #fff; display: grid; place-items: center; font-size: 19px; flex: none; border: 2px solid var(--rc); }
+  .guide-main { min-width: 0; display: flex; flex-direction: column; }
+  .guide-main strong { font-size: 14px; font-weight: 800; color: var(--rc-deep); }
+  .guide-main span { font-size: 12px; color: var(--muted); line-height: 1.45; }
+  .guide-box { background: var(--soft); border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
+  .guide-box strong { font-size: 13px; font-weight: 800; color: var(--navy); }
+  .guide-box span { font-size: 12px; color: var(--muted); line-height: 1.5; }
+  .guide-box b { color: var(--navy); }
+
+  /* ---------- stamp / toast ---------- */
+  #stampRoot {
+    position: fixed; inset: 0; z-index: 200;
+    display: flex; align-items: center; justify-content: center;
+    pointer-events: none; opacity: 0; transition: opacity .18s ease;
+  }
+  #stampRoot.show { opacity: 1; }
+  #stampRoot.out { opacity: 0; }
+  .stamp-card {
+    --rc: #1F2A44; --rc-deep: #1F2A44; --rc-soft: #F7F5F0;
+    border: 5px solid var(--rc); background: rgba(255, 255, 255, .96);
+    border-radius: 24px; padding: 18px 28px 16px; text-align: center;
+    box-shadow: 0 18px 48px rgba(15, 22, 42, .32);
+    transform: rotate(-6deg);
+    animation: stampIn .44s cubic-bezier(.2, 1.5, .35, 1) both;
+    max-width: 86vw;
+  }
+  .stamp-role { font-size: 30px; font-weight: 900; color: var(--rc); letter-spacing: -0.02em; line-height: 1.2; }
+  .stamp-xp { font-size: 22px; font-weight: 800; color: var(--navy); margin-top: 2px; }
+  .stamp-xp span { color: var(--coral-deep); font-size: 17px; }
+  .stamp-sub { font-size: 12.5px; color: var(--muted); font-weight: 700; margin-top: 2px; }
+
+  #toastRoot {
+    position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom));
+    transform: translateX(-50%) translateY(8px); z-index: 95;
+    width: max-content; max-width: 90vw; pointer-events: none;
+    opacity: 0; transition: opacity .18s ease, transform .18s ease;
+  }
+  #toastRoot.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast {
+    background: rgba(24, 32, 54, .94); color: #fff;
+    padding: 10px 15px; border-radius: 14px;
+    font-size: 13px; font-weight: 700; text-align: center; line-height: 1.45;
+    box-shadow: 0 8px 24px rgba(15, 22, 42, .28);
+  }
+
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes sheetUp { from { transform: translateX(-50%) translateY(46px); opacity: .5; } to { transform: translateX(-50%) translateY(0); opacity: 1; } }
+  @keyframes modalPop { from { transform: translateY(14px) scale(.97); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes stampIn {
+    0% { transform: rotate(-18deg) scale(1.9); opacity: 0; }
+    62% { transform: rotate(-4deg) scale(.95); opacity: 1; }
+    100% { transform: rotate(-6deg) scale(1); opacity: 1; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <div class="top-row">
+      <div class="brand"><strong>동네 한 컷</strong><small>베타 프로토</small></div>
+      <div class="top-spacer"></div>
+      <span class="lv-pill" id="lvPill">Lv.1 새싹</span>
+      <button type="button" class="invite-btn" data-action="open-invite">👥 초대하기</button>
+    </div>
+    <div class="xp-row">
+      <div class="xp-track" aria-hidden="true"><div class="xp-fill" id="xpFill"></div></div>
+      <span class="xp-label" id="xpLabel">0 / 60 XP</span>
+      <button type="button" class="booster-pill" id="boosterPill" data-action="booster-open" hidden>🔥 2배 23:59:59</button>
+    </div>
+  </header>
+
+  <main class="content">
+    <section id="tab-map" class="tab-panel is-active" aria-label="지도">
+      <div class="starter-bar">
+        <div class="starter-cap">출발 동네<span>탭하면 바뀜 · 나머지 잠김</span></div>
+        <div class="starter-chips" id="starterChips"></div>
+      </div>
+
+      <div class="map-card">
+        <div class="map" id="map">
+          <div class="map-viewport" id="mapViewport">
+            <div class="map-world" id="mapWorld">
+              <svg class="map-svg" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                <defs>
+                  <linearGradient id="landGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="#F2EFE7"/><stop offset="1" stop-color="#E8E3D8"/>
+                  </linearGradient>
+                  <pattern id="gridDots" width="24" height="24" patternUnits="userSpaceOnUse">
+                    <circle cx="2" cy="2" r="1" fill="#1F2A44" opacity=".07"/>
+                  </pattern>
+                  <filter id="fogBlur" x="-30%" y="-30%" width="160%" height="160%">
+                    <feGaussianBlur stdDeviation="7"/>
+                  </filter>
+                </defs>
+                <rect width="400" height="440" fill="url(#landGrad)"/>
+                <rect width="400" height="440" fill="url(#gridDots)"/>
+
+                <!-- 회야강 / 덕계천 -->
+                <path d="M 410 0 C 392 60 402 130 392 210 S 386 340 408 440" fill="none" stroke="#C5DCEA" stroke-width="16" stroke-linecap="round"/>
+                <path d="M 152 262 C 176 296 200 318 196 362 S 182 420 206 446" fill="none" stroke="#C5DCEA" stroke-width="7" stroke-linecap="round"/>
+
+                <!-- 공원 -->
+                <ellipse cx="218" cy="406" rx="24" ry="15" fill="#D9EFE6"/>
+                <ellipse cx="52" cy="170" rx="26" ry="20" fill="#D9EFE6"/>
+                <ellipse cx="312" cy="118" rx="20" ry="14" fill="#D9EFE6"/>
+
+                <!-- 골목길 -->
+                <g fill="none" stroke="#FFFFFF" stroke-width="2.2" opacity=".8" stroke-linecap="round">
+                  <path d="M 20 220 L 190 250"/>
+                  <path d="M 230 60 L 380 120"/>
+                  <path d="M 100 330 L 280 300"/>
+                  <path d="M 260 180 L 290 300"/>
+                  <path d="M 60 260 L 120 380"/>
+                </g>
+
+                <!-- 주요 도로 -->
+                <g fill="none" stroke="#D7D2C6" stroke-width="9" stroke-linecap="round">
+                  <path d="M 38 0 C 70 90 112 150 124 220 S 128 330 150 440"/>
+                  <path d="M 0 322 C 100 300 210 302 400 334"/>
+                  <path d="M 240 0 C 262 60 300 100 320 170 S 328 262 362 334"/>
+                </g>
+                <g fill="none" stroke="#FFFFFF" stroke-width="5.5" stroke-linecap="round">
+                  <path d="M 38 0 C 70 90 112 150 124 220 S 128 330 150 440"/>
+                  <path d="M 0 322 C 100 300 210 302 400 334"/>
+                  <path d="M 240 0 C 262 60 300 100 320 170 S 328 262 362 334"/>
+                </g>
+
+                <!-- 3개 동 구역 -->
+                <path class="zone-zone zone-deokgye" d="M 78 304 C 92 272 132 258 168 268 C 198 252 244 254 266 278 C 298 284 310 312 302 344 C 314 378 298 416 260 422 C 224 438 176 438 144 426 C 106 430 78 404 80 372 C 64 348 64 322 78 304 Z"/>
+                <path class="zone-zone zone-pyeongsan" d="M 30 118 C 34 76 78 50 122 62 C 158 48 196 72 198 112 C 206 140 196 170 198 200 C 200 236 186 268 150 276 C 116 288 82 276 68 252 C 38 244 20 212 28 182 C 16 158 20 136 30 118 Z"/>
+                <path class="zone-zone zone-seochang" d="M 232 78 C 244 46 282 28 318 42 C 356 32 388 58 390 96 C 398 130 390 164 384 198 C 394 232 380 270 346 280 C 312 296 276 286 256 266 C 226 266 210 240 216 210 C 202 184 206 154 218 134 C 208 112 216 92 232 78 Z"/>
+
+                <!-- 안개 (잠긴 동네 위) -->
+                <g class="fog fog-deokgye">
+                  <path class="fog-base" d="M 78 304 C 92 272 132 258 168 268 C 198 252 244 254 266 278 C 298 284 310 312 302 344 C 314 378 298 416 260 422 C 224 438 176 438 144 426 C 106 430 78 404 80 372 C 64 348 64 322 78 304 Z"/>
+                  <g filter="url(#fogBlur)" fill="#FFFFFF" opacity=".6">
+                    <ellipse cx="130" cy="330" rx="58" ry="22"/>
+                    <ellipse cx="235" cy="388" rx="64" ry="24"/>
+                    <ellipse cx="205" cy="308" rx="42" ry="16"/>
+                  </g>
+                </g>
+                <g class="fog fog-pyeongsan">
+                  <path class="fog-base" d="M 30 118 C 34 76 78 50 122 62 C 158 48 196 72 198 112 C 206 140 196 170 198 200 C 200 236 186 268 150 276 C 116 288 82 276 68 252 C 38 244 20 212 28 182 C 16 158 20 136 30 118 Z"/>
+                  <g filter="url(#fogBlur)" fill="#FFFFFF" opacity=".6">
+                    <ellipse cx="90" cy="130" rx="54" ry="22"/>
+                    <ellipse cx="135" cy="215" rx="60" ry="24"/>
+                    <ellipse cx="70" cy="230" rx="36" ry="15"/>
+                  </g>
+                </g>
+                <g class="fog fog-seochang">
+                  <path class="fog-base" d="M 232 78 C 244 46 282 28 318 42 C 356 32 388 58 390 96 C 398 130 390 164 384 198 C 394 232 380 270 346 280 C 312 296 276 286 256 266 C 226 266 210 240 216 210 C 202 184 206 154 218 134 C 208 112 216 92 232 78 Z"/>
+                  <g filter="url(#fogBlur)" fill="#FFFFFF" opacity=".6">
+                    <ellipse cx="300" cy="100" rx="58" ry="22"/>
+                    <ellipse cx="320" cy="205" rx="56" ry="24"/>
+                    <ellipse cx="262" cy="245" rx="38" ry="16"/>
+                  </g>
+                </g>
+              </svg>
+              <div class="pin-layer" id="pinLayer"></div>
+              <div class="zone-layer" id="zoneLayer"></div>
+            </div>
+          </div>
+          <div class="map-controls">
+            <button type="button" data-action="zoom-in" aria-label="지도 확대">＋</button>
+            <button type="button" data-action="zoom-out" aria-label="지도 축소">－</button>
+            <button type="button" data-action="map-reset" aria-label="지도 초기 위치">⌖</button>
+          </div>
+        </div>
+        <div class="map-foot">
+          <div class="legend" id="mapLegend">
+            <span class="leg role-prophet"><i></i>🔮 예언자</span>
+            <span class="leg role-columbus"><i></i>🧭 콜럼버스</span>
+            <span class="leg role-pioneer"><i></i>🚩 개척자</span>
+            <span class="leg role-lord"><i></i>👑 영주</span>
+          </div>
+          <button type="button" class="legend-help" data-action="open-roles">역할 안내</button>
+        </div>
+      </div>
+
+      <div class="map-cta">
+        <button type="button" class="btn btn-amber" data-action="open-prophecy">🔮 + 예언 깃발</button>
+        <button type="button" class="btn btn-primary" data-action="open-pioneer">📷 개척 직찍</button>
+      </div>
+      <p class="map-hint">💡 핀을 탭하면 사진과 이야기를 볼 수 있어요. 잠긴 동네 핀도 <b>구경 OK · 활동만 잠금</b>.</p>
+    </section>
+
+    <section id="tab-quest" class="tab-panel" aria-label="퀘스트"><div id="questBody"></div></section>
+    <section id="tab-record" class="tab-panel" aria-label="랭킹과 내 기록"><div id="recordBody"></div></section>
+    <section id="tab-narouter" class="tab-panel" aria-label="나·루터 연동"><div id="narouterBody"></div></section>
+  </main>
+
+  <nav class="tabbar" aria-label="주요 탭">
+    <button type="button" class="tab-btn is-active" data-action="tab" data-tab="map"><span class="tab-ico">🗺️</span>지도</button>
+    <button type="button" class="tab-btn" data-action="tab" data-tab="quest"><span class="tab-ico">📜</span>퀘스트</button>
+    <button type="button" class="tab-btn" data-action="tab" data-tab="record"><span class="tab-ico">🏆</span>랭킹·기록</button>
+    <button type="button" class="tab-btn" data-action="tab" data-tab="narouter"><span class="tab-ico">📰</span>나·루터</button>
+  </nav>
+</div>
+
+<div id="sheetRoot" hidden></div>
+<div id="modalRoot" hidden></div>
+<div id="stampRoot" aria-hidden="true"></div>
+<div id="toastRoot" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ================= helpers ================= */
+  const $ = (sel, root) => (root || document).querySelector(sel);
+  const $$ = (sel, root) => Array.prototype.slice.call((root || document).querySelectorAll(sel));
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const pad2 = (n) => (n < 10 ? '0' + n : '' + n);
+  function fmtHMS(ms) {
+    ms = Math.max(0, ms || 0);
+    const total = Math.floor(ms / 1000);
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+    return pad2(h) + ':' + pad2(m) + ':' + pad2(s);
+  }
+  function vibrate(ms) {
+    try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {}
+  }
+
+  /* ================= data ================= */
+  const ZONES = {
+    deokgye: { name: '덕계동', short: '덕계', slots: [[106, 292, 'bot'], [294, 410, 'top']] },
+    pyeongsan: { name: '평산동', short: '평산', slots: [[120, 118, 'bot'], [172, 124, 'bot']] },
+    seochang: { name: '서창동', short: '서창', slots: [[224, 172, 'bot'], [316, 262, 'top'], [316, 96, 'bot'], [218, 104, 'bot']] }
+  };
+  const ZONE_ORDER = ['deokgye', 'pyeongsan', 'seochang'];
+  const ZONE_TAG = { deokgye: { x: 45, y: 60 }, pyeongsan: { x: 28, y: 17 }, seochang: { x: 63, y: 13.5 } };
+
+  const ROLES = {
+    prophet: { name: '예언자', emoji: '🔮', rule: '핀 찍기 → 공감 2 + 30분', long: '집에서 핀만 찍어 두세요. 이웃 공감 2개 + 30분이 지나면 퀘스트가 열려요.' },
+    columbus: { name: '콜럼버스', emoji: '🧭', rule: '열린 퀘스트 첫 직찍 +50 XP', long: '열린 예언 퀘스트에 첫 직찍을 올리면 최초 콜럼버스! +50 XP (원조 콜럼버스로 영구 보존).' },
+    pioneer: { name: '개척자', emoji: '🚩', rule: '현장 직찍 등록 +30 XP', long: '걷다가 마주친 숨은 스팟을 그 자리에서 직찍해 바로 등록해요. +30 XP.' },
+    lord: { name: '영주', emoji: '👑', rule: '좋아요 1개당 +2 XP', long: '30일 좋아요 1위가 현직 영주! 좋아요 1개 받을 때마다 +2 XP (2배 부스터 시 +4 XP).' }
+  };
+  const ROLE_ORDER = ['prophet', 'columbus', 'pioneer', 'lord'];
+
+  const LEVELS = [
+    { lv: 1, name: '새싹', min: 0 },
+    { lv: 2, name: '단골', min: 60 },
+    { lv: 3, name: '대장', min: 150 },
+    { lv: 4, name: '전설', min: 300 }
+  ];
+
+  const BASE_SPOTS = [
+    { id: 'd1', zone: 'deokgye', role: 'prophet', state: 'waiting', agree: 1, need: 2, waitReady: true, waitUntil: 0,
+      title: '외산공원 야경 벤치', short: '외산공원', author: '밤산책러', likes: 0, photo: 'bench', x: 205, y: 392,
+      memo: '밤 10시가 넘으면 가로등 불빛이 벤치에 딱 떨어져요. 산책하다 쉬어 가기 좋은 자리.' },
+    { id: 'd2', zone: 'deokgye', role: 'prophet', state: 'open', agree: 2, need: 2, waitReady: true, waitUntil: 0,
+      title: '덕계천 징검다리 새벽 물안개', short: '징검다리', author: '새벽라이더', likes: 0, photo: 'mist', x: 164, y: 308,
+      memo: '해 뜨기 30분 전, 징검다리 위로 물안개가 피어올라요. 새벽 라이더들이 꼭 한 장 남기는 자리.' },
+    { id: 'd3', zone: 'deokgye', role: 'pioneer', state: 'active', likes: 14, levelTag: 'Lv.2 핫스팟',
+      title: '덕계 육교 위 해질녘 노을', short: '육교', original: '산책러_덕계', lord: '산책러_덕계', photo: 'bridge', x: 250, y: 330,
+      memo: '오후 5시 40분쯤 육교 위에서 보면 서창 쪽 하늘이 통째로 주황빛으로 물들어요.' },
+    { id: 'd4', zone: 'deokgye', role: 'lord', state: 'hall', hall: true, likes: 28, levelTag: '명예의 전당 Lv.3',
+      title: '양산도서관 스마트도서관 앞 야경', short: '도서관', original: '새벽라이더', lord: '새벽라이더', photo: 'library', x: 120, y: 370,
+      memo: '스마트도서관 불빛이 켜지면 작은 유리 부스가 야간 조명처럼 빛나요. 밤 산책 코스로 딱이에요.' },
+    { id: 'p1', zone: 'pyeongsan', role: 'prophet', state: 'open', agree: 2, need: 2, waitReady: true, waitUntil: 0,
+      title: '평산 중앙공원 밤 벚꽃길', short: '벚꽃길', author: '평산달빛', likes: 0, photo: 'blossom', x: 70, y: 150,
+      memo: '밤에 가로등 아래 벚꽃길을 걸으면 꽃잎이 눈처럼 내려앉아요.' },
+    { id: 'p2', zone: 'pyeongsan', role: 'pioneer', state: 'active', likes: 9,
+      title: '평산천 다리 밑 고양이 쉼터', short: '고양이', original: '고양이집사', lord: '고양이집사', photo: 'cat', x: 95, y: 235,
+      memo: '다리 밑 바람 안 드는 자리에 고양이들이 모여 있어요. 조용히 멀리서 한 컷.' },
+    { id: 'p3', zone: 'pyeongsan', role: 'lord', state: 'hall', hall: true, likes: 21, levelTag: '명예의 전당 Lv.3',
+      title: '평산 골목 붉은 벽돌 계단', short: '벽돌계단', original: '계단수집가', lord: '계단수집가', photo: 'stairs', x: 160, y: 190,
+      memo: '가파른 붉은 벽돌 계단 끝에서 동네 지붕이 한눈에 내려다보여요.' },
+    { id: 's1', zone: 'seochang', role: 'prophet', state: 'waiting', agree: 1, need: 2, waitReady: true, waitUntil: 0,
+      title: '서창 화단 하얀 토끼 출몰지', short: '토끼', author: '서창토끼', likes: 0, photo: 'rabbit', x: 268, y: 125,
+      memo: '해 질 무렵 화단 쪽에 하얀 토끼가 자주 나와요. 깜짝 놀라지 말고 살짝 한 컷.' },
+    { id: 's2', zone: 'seochang', role: 'pioneer', state: 'active', likes: 11,
+      title: '서창 옛길 감나무 담벼락', short: '감나무', original: '옛길산책', lord: '옛길산책', photo: 'persimmon', x: 342, y: 185,
+      memo: '가을이면 담벼락 위로 감이 주렁주렁. 옛길 분위기가 그대로 남아 있어요.' },
+    { id: 's3', zone: 'seochang', role: 'lord', state: 'hall', hall: true, likes: 19, levelTag: '명예의 전당 Lv.3',
+      title: '서창 삼거리 새벽 포장마차 불빛', short: '포장마차', original: '야간비행', lord: '야간비행', photo: 'pojang', x: 272, y: 240,
+      memo: '새벽 2시, 삼거리 포장마차 불빛이 안개에 번져요. 야간 라이더들의 쉼표 같은 자리.' }
+  ];
+
+  const SAMPLES = [
+    { key: 'mist', label: '새벽 물안개 컷' },
+    { key: 'bridge', label: '해질녘 노을 컷' },
+    { key: 'pojang', label: '밤 골목 불빛 컷' }
+  ];
+
+  const K = {
+    starter: 'dhk1:starter', unlocked: 'dhk1:unlocked', xp: 'dhk1:xp', booster: 'dhk1:booster',
+    badges: 'dhk1:badges', spots: 'dhk1:spots', invited: 'dhk1:invited', lv2: 'dhk1:lv2'
+  };
+
+  /* ================= state ================= */
+  let S = null;
+  const ui = {
+    tab: 'map', questFilter: 'mine', sheetSpot: null, modal: null,
+    narouterSelected: null, inviteStep: 1, form: { title: '', memo: '' }
+  };
+  let lastBoosterActive = false;
+
+  function defaultState() {
+    return {
+      starter: 'deokgye', unlocked: ['deokgye'], xp: 0, boosterUntil: 0,
+      badges: { prophet: false, columbus: false, pioneer: false, lord: false },
+      spots: BASE_SPOTS.map((b) => Object.assign({}, b)),
+      lv2Done: false, invited: false
+    };
+  }
+
+  function loadState() {
+    const d = defaultState();
+    try {
+      const starter = localStorage.getItem(K.starter);
+      if (starter && ZONES[starter]) d.starter = starter;
+      let un = null;
+      try { un = JSON.parse(localStorage.getItem(K.unlocked) || 'null'); } catch (e) { un = null; }
+      if (Array.isArray(un) && un.length) d.unlocked = un.filter((z) => ZONES[z]);
+      if (!d.unlocked.length) d.unlocked = [d.starter];
+      const xp = Number(localStorage.getItem(K.xp));
+      if (isFinite(xp) && xp > 0) d.xp = Math.floor(xp);
+      const bt = Number(localStorage.getItem(K.booster));
+      if (isFinite(bt) && bt > 0) d.boosterUntil = bt;
+      let bd = null;
+      try { bd = JSON.parse(localStorage.getItem(K.badges) || 'null'); } catch (e) { bd = null; }
+      if (bd && typeof bd === 'object') Object.assign(d.badges, bd);
+      let saved = null;
+      try { saved = JSON.parse(localStorage.getItem(K.spots) || 'null'); } catch (e) { saved = null; }
+      if (saved && typeof saved === 'object') {
+        const list = [];
+        for (const b of BASE_SPOTS) {
+          const o = saved[b.id];
+          list.push(o && typeof o === 'object' ? Object.assign({}, b, o) : Object.assign({}, b));
+        }
+        for (const id of Object.keys(saved)) {
+          if (!BASE_SPOTS.some((b) => b.id === id)) list.push(Object.assign({}, saved[id]));
+        }
+        d.spots = list;
+      }
+      if (localStorage.getItem(K.lv2) === '1') d.lv2Done = true;
+      if (localStorage.getItem(K.invited) === '1') d.invited = true;
+    } catch (e) { /* offline / quota: run with defaults */ }
+    S = d;
+    lastBoosterActive = boosterRemain() > 0;
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(K.starter, S.starter);
+      localStorage.setItem(K.unlocked, JSON.stringify(S.unlocked));
+      localStorage.setItem(K.xp, String(S.xp));
+      localStorage.setItem(K.booster, String(S.boosterUntil));
+      localStorage.setItem(K.badges, JSON.stringify(S.badges));
+      const o = {};
+      for (const sp of S.spots) o[sp.id] = sp;
+      localStorage.setItem(K.spots, JSON.stringify(o));
+      localStorage.setItem(K.lv2, S.lv2Done ? '1' : '0');
+      localStorage.setItem(K.invited, S.invited ? '1' : '0');
+    } catch (e) { toast('저장 공간이 부족해 저장하지 못했어요'); }
+  }
+
+  function clearStorage() {
+    try { Object.keys(K).forEach((k) => localStorage.removeItem(K[k])); } catch (e) {}
+  }
+
+  /* ================= gameplay helpers ================= */
+  function findSpot(id) { return S.spots.find((s) => s.id === id) || null; }
+  function levelFor(xp) {
+    let cur = LEVELS[0];
+    for (const l of LEVELS) if (xp >= l.min) cur = l;
+    return cur;
+  }
+  function nextLevel(xp) {
+    const cur = levelFor(xp);
+    return LEVELS.find((l) => l.lv === cur.lv + 1) || null;
+  }
+  function boosterRemain() { return Math.max(0, (S.boosterUntil || 0) - Date.now()); }
+  function boosterActive() { return boosterRemain() > 0; }
+  function isWaitReady(sp) { return !!(sp.waitReady || !sp.waitUntil || Date.now() >= sp.waitUntil); }
+  function waitRemain(sp) { return Math.max(0, (sp.waitUntil || 0) - Date.now()); }
+  function lockedZones() { return ZONE_ORDER.filter((z) => S.unlocked.indexOf(z) === -1); }
+
+  function addXP(base) {
+    const boosted = boosterActive();
+    const gain = boosted ? base * 2 : base;
+    const before = levelFor(S.xp);
+    S.xp += gain;
+    const after = levelFor(S.xp);
+    save();
+    return { base: base, gain: gain, boosted: boosted, before: before, after: after, leveled: after.lv - before.lv };
+  }
+
+  function handleLevelUp(res) {
+    if (!res || res.after.lv <= res.before.lv) return;
+    if (res.before.lv < 2 && res.after.lv >= 2 && !S.lv2Done) {
+      S.lv2Done = true;
+      save();
+      setTimeout(function () { openModal({ type: 'lv2' }); }, 1150);
+    } else if (res.after.lv >= 3) {
+      const lv = res.after;
+      setTimeout(function () { toast('🎉 Lv.' + lv.lv + ' ' + lv.name + ' 달성!'); }, 1100);
+    }
+  }
+
+  function shortTitle(t) {
+    const words = String(t || '').trim().split(/\s+/).filter(Boolean);
+    let s = words.length >= 2 ? (words[0] + words[1]) : (words[0] || '');
+    s = s.replace(/\s+/g, '');
+    if (s.length > 6) s = s.slice(0, 5);
+    return s || '새 핀';
+  }
+  function pickSlot(zone) {
+    const used = S.spots.filter((s) => s.zone === zone);
+    const slots = ZONES[zone].slots;
+    for (let i = 0; i < slots.length; i++) {
+      const p = slots[i];
+      if (!used.some((u) => Math.hypot(u.x - p[0], u.y - p[1]) < 26)) return { x: p[0], y: p[1], lab: p[2] || 'bot' };
+    }
+    const base = slots[used.length % slots.length];
+    return { x: base[0] + (Math.random() * 8 - 4), y: base[1] + (Math.random() * 8 - 4), lab: base[2] || 'bot' };
+  }
+
+  /* ================= scenes (inline SVG photos) ================= */
+  const SCENES = {
+    bench: '<svg class="photo-svg" viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
+      '<defs><linearGradient id="sc-bench" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16223E"/><stop offset=".65" stop-color="#2C4266"/><stop offset="1" stop-color="#3E5677"/></linearGradient></defs>' +
+      '<rect width="400" height="220" fill="url(#sc-bench)"/>' +
+      '<circle cx="318" cy="48" r="52" fill="#F6E7B8" opacity=".12"/><circle cx="318" cy="48" r="20" fill="#F6E7B8"/>' +
+      '<path d="M0 152 Q90 126 190 150 T400 142 V220 H0Z" fill="#14273A"/>' +
+      '<ellipse cx="52" cy="120" rx="34" ry="42" fill="#122B2C"/><rect x="48" y="140" width="8" height="42" fill="#0F2020"/>' +
+      '<ellipse cx="108" cy="136" rx="24" ry="28" fill="#163334"/>' +
+      '<path d="M150 220 L182 150 H218 L250 220Z" fill="#2C3F56" opacity=".8"/>' +
+      '<line x1="258" y1="172" x2="258" y2="96" stroke="#0E1A2B" stroke-width="4"/>' +
+      '<circle cx="258" cy="94" r="22" fill="#FFD98A" opacity=".22"/><circle cx="258" cy="94" r="7" fill="#FFE2A6"/>' +
+      '<circle cx="211" cy="128" r="30" fill="#FFD98A" opacity=".1"/>' +
+      '<rect x="168" y="150" width="86" height="7" rx="3" fill="#221A14"/><rect x="168" y="163" width="86" height="8" rx="3" fill="#2E2218"/>' +
+      '<rect x="172" y="150" width="5" height="26" fill="#1A130E"/><rect x="245" y="150" width="5" height="26" fill="#1A130E"/>' +
+      '</svg>',
+    mist: '<svg class="photo-svg" viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
+      '<defs><linearGradient id="sc-mist" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C6D8E2"/><stop offset=".55" stop-color="#E3ECEF"/><stop offset="1" stop-color="#9CB9C8"/></linearGradient></defs>' +
+      '<rect width="400" height="220" fill="url(#sc-mist)"/>' +
+      '<circle cx="92" cy="58" r="26" fill="#FFF4D6" opacity=".7"/>' +
+      '<path d="M0 112 Q80 88 170 106 T400 100 V130 H0Z" fill="#AFC5D1" opacity=".7"/>' +
+      '<rect y="118" width="400" height="102" fill="#9FBCCB" opacity=".75"/>' +
+      '<path d="M0 104 Q120 92 240 104 T400 98" stroke="#FFFFFF" stroke-width="14" opacity=".55" fill="none" stroke-linecap="round"/>' +
+      '<path d="M20 140 Q140 128 260 140 T390 134" stroke="#FFFFFF" stroke-width="16" opacity=".45" fill="none" stroke-linecap="round"/>' +
+      '<ellipse cx="200" cy="168" rx="34" ry="10" fill="#6E7F8A"/><ellipse cx="200" cy="160" rx="26" ry="7" fill="#7E8F99"/>' +
+      '<ellipse cx="206" cy="143" rx="22" ry="8" fill="#6E7F8A"/><ellipse cx="206" cy="138" rx="17" ry="5" fill="#8A9AA3"/>' +
+      '<ellipse cx="210" cy="124" rx="16" ry="6" fill="#6E7F8A"/>' +
+      '<g stroke="#5E7A6E" stroke-width="2.4" stroke-linecap="round" fill="none"><path d="M46 220 Q42 186 52 164"/><path d="M60 220 Q64 190 56 172"/><path d="M352 220 Q348 188 358 168"/><path d="M368 220 Q372 192 364 176"/></g>' +
+      '</svg>',
+    bridge: '<svg class="photo-svg" viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
+      '<defs><linearGradient id="sc-bridge" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2E3560"/><stop offset=".55" stop-color="#D9604C"/><stop offset=".82" stop-color="#F7B267"/><stop offset="1" stop-color="#FBD59B"/></linearGradient></defs>' +
+      '<rect width="400" height="220" fill="url(#sc-bridge)"/>' +
+      '<circle cx="200" cy="140" r="52" fill="#FFE2A6" opacity=".25"/><circle cx="200" cy="140" r="26" fill="#FFE7B0"/>' +
+      '<path d="M0 176 Q70 160 140 172 T300 170 T400 174 V220 H0Z" fill="#2A2E48"/>' +
+      '<rect x="0" y="132" width="400" height="13" fill="#1E2338"/>' +
+      '<g stroke="#1E2338" stroke-width="2.4"><line x1="20" y1="132" x2="20" y2="114"/><line x1="60" y1="132" x2="60" y2="114"/><line x1="100" y1="132" x2="100" y2="114"/><line x1="140" y1="132" x2="140" y2="114"/><line x1="260" y1="132" x2="260" y2="114"/><line x1="300" y1="132" x2="300" y2="114"/><line x1="340" y1="132" x2="340" y2="114"/><line x1="380" y1="132" x2="380" y2="114"/></g>' +
+      '<line x1="0" y1="114" x2="400" y2="114" stroke="#1E2338" stroke-width="2.4"/>' +
+      '<rect x="86" y="145" width="16" height="75" fill="#171B2E"/><rect x="300" y="145" width="16" height="75" fill="#171B2E"/>' +
+      '<circle cx="214" cy="120" r="6" fill="#171B2E"/><rect x="209" y="126" width="10" height="18" rx="3" fill="#171B2E"/>' +
+      '</svg>',
+    library: '<svg class="photo-svg" viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
+      '<defs><linearGradient id="sc-lib" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0E1830"/><stop offset="1" stop-color="#1E2B4C"/></linearGradient></defs>' +
+      '<rect width="400" height="220" fill="url(#sc-lib)"/>' +
+      '<g fill="#FFFFFF" opacity=".7"><circle cx="40" cy="34" r="1.6"/><circle cx="96" cy="22" r="1.2"/><circle cx="330" cy="40" r="1.8"/><circle cx="366" cy="70" r="1.2"/><circle cx="270" cy="26" r="1.4"/></g>' +
+      '<rect y="168" width="400" height="52" fill="#151F36"/>' +
+      '<rect x="104" y="66" width="192" height="130" rx="8" fill="#FFE9B0" opacity=".22"/>' +
+      '<rect x="118" y="78" width="164" height="112" rx="6" fill="#FFE7AE"/>' +
+      '<rect x="118" y="78" width="164" height="112" rx="6" fill="none" stroke="#1B2540" stroke-width="7"/>' +
+      '<line x1="200" y1="82" x2="200" y2="186" stroke="#1B2540" stroke-width="5"/>' +
+      '<g stroke="#C9923E" stroke-width="5" stroke-linecap="round"><line x1="132" y1="104" x2="188" y2="104"/><line x1="132" y1="126" x2="188" y2="126"/><line x1="132" y1="148" x2="188" y2="148"/><line x1="212" y1="104" x2="268" y2="104"/><line x1="212" y1="126" x2="268" y2="126"/><line x1="212" y1="148" x2="268" y2="148"/></g>' +
+      '<g fill="#6B7FA8"><rect x="140" y="112" width="8" height="14"/><rect x="154" y="112" width="8" height="14"/><rect x="168" y="112" width="8" height="14"/><rect x="222" y="134" width="8" height="14"/><rect x="240" y="134" width="8" height="14"/></g>' +
+      '<rect x="96" y="62" width="208" height="16" rx="5" fill="#1B2540"/>' +
+      '<line x1="60" y1="190" x2="60" y2="120" stroke="#16203A" stroke-width="4"/><circle cx="60" cy="116" r="16" fill="#FFD98A" opacity=".2"/><circle cx="60" cy="116" r="6" fill="#FFD98A"/>' +
+      '<ellipse cx="345" cy="150" rx="30" ry="46" fill="#0E2233"/><rect x="341" y="170" width="8" height="36" fill="#0B1B29"/>' +
+      '<rect y="184" width="400" height="4" fill="#0B1324" opacity=".6"/>' +
+      '</svg>',
+    blossom: '<svg class="photo-svg" viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
+      '<defs><linearGradient id="sc-blos" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#232A4D"/><stop offset="1" stop-color="#3B4170"/></linearGradient></defs>' +
+      '<rect width="400" height="220" fill="url(#sc-blos)"/>' +
+      '<circle cx="330" cy="48" r="18" fill="#F3EFD9" opacity=".9"/><circle cx="330" cy="48" r="36" fill="#F3EFD9" opacity=".08"/>' +
+      '<path d="M150 220 L184 130 H216 L250 220Z" fill="#53567E"/>' +
+      '<line x1="118" y1="190" x2="118" y2="118" stroke="#1B1F38" stroke-width="4"/><circle cx="118" cy="114" r="18" fill="#FFD98A" opacity=".22"/><circle cx="118" cy="114" r="6" fill="#FFE2A6"/>' +
+      '<line x1="282" y1="190" x2="282" y2="118" stroke="#1B1F38" stroke-width="4"/><circle cx="282" cy="114" r="18" fill="#FFD98A" opacity=".22"/><circle cx="282" cy="114" r="6" fill="#FFE2A6"/>' +
+      '<g fill="#E88AA6"><circle cx="52" cy="92" r="38"/><circle cx="120" cy="66" r="34"/><circle cx="40" cy="46" r="26"/><circle cx="348" cy="84" r="38"/><circle cx="292" cy="58" r="32"/><circle cx="366" cy="42" r="24"/></g>' +
+      '<g fill="#F6BCCB"><circle cx="72" cy="76" r="18"/><circle cx="120" cy="52" r="16"/><circle cx="326" cy="70" r="18"/><circle cx="292" cy="44" r="14"/><circle cx="52" cy="112" r="12"/><circle cx="352" cy="108" r="12"/></g>' +
+      '<g fill="#F9D3DD" opacity=".9"><circle cx="150" cy="146" r="3"/><circle cx="238" cy="160" r="2.6"/><circle cx="206" cy="120" r="2.4"/><circle cx="172" cy="178" r="2.2"/><circle cx="262" cy="196" r="2.6"/></g>' +
+      '<rect x="146" y="208" width="108" height="12" rx="6" fill="#1D213A"/>' +
+      '</svg>',
+    cat: '<svg class="photo-svg" viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
+      '<defs><linearGradient id="sc-cat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C8D6CE"/><stop offset="1" stop-color="#E6EBDD"/></linearGradient></defs>' +
+      '<rect width="400" height="220" fill="url(#sc-cat)"/>' +
+      '<rect x="0" y="34" width="400" height="30" fill="#5D6B66"/><rect x="0" y="64" width="400" height="10" fill="#46524E" opacity=".7"/>' +
+      '<rect x="40" y="64" width="22" height="120" fill="#6C7973"/><rect x="338" y="64" width="22" height="120" fill="#6C7973"/>' +
+      '<rect y="168" width="400" height="52" fill="#8FAEB6"/>' +
+      '<path d="M0 176 Q100 166 200 176 T400 172" stroke="#B7D0D5" stroke-width="5" fill="none" opacity=".8"/>' +
+      '<rect y="128" width="400" height="42" fill="#A9B49F"/>' +
+      '<rect x="146" y="120" width="84" height="48" rx="3" fill="#C89B63"/><path d="M146 120 L188 104 L230 120Z" fill="#D8AE78"/>' +
+      '<ellipse cx="182" cy="144" rx="20" ry="13" fill="#2E2A28"/><circle cx="165" cy="132" r="10" fill="#2E2A28"/>' +
+      '<path d="M158 126 L160 114 L168 122Z M170 124 L174 113 L179 126Z" fill="#2E2A28"/>' +
+      '<circle cx="162" cy="132" r="1.6" fill="#F4D35E"/><circle cx="168" cy="132" r="1.6" fill="#F4D35E"/>' +
+      '<path d="M196 150 Q206 138 198 132" stroke="#2E2A28" stroke-width="4" fill="none" stroke-linecap="round"/>' +
+      '<ellipse cx="238" cy="152" rx="15" ry="10" fill="#4A403A"/><circle cx="250" cy="142" r="8" fill="#4A403A"/>' +
+      '<path d="M244 136 L247 126 L252 135Z M252 136 L257 127 L258 138Z" fill="#4A403A"/>' +
+      '<circle cx="254" cy="142" r="1.3" fill="#F4D35E"/>' +
+      '</svg>',
+    stairs: '<svg class="photo-svg" viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
+      '<defs><linearGradient id="sc-stair" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#EFE3CF"/><stop offset="1" stop-color="#E4D2B8"/></linearGradient></defs>' +
+      '<rect width="400" height="220" fill="url(#sc-stair)"/>' +
+      '<rect x="0" y="0" width="140" height="70" fill="#BFD8E6"/>' +
+      '<path d="M0 70 L70 40 L140 70Z" fill="#7D6A5C"/>' +
+      '<rect x="240" y="0" width="160" height="170" fill="#B65C45"/>' +
+      '<g stroke="#9C4936" stroke-width="2" opacity=".7"><line x1="240" y1="28" x2="400" y2="28"/><line x1="240" y1="56" x2="400" y2="56"/><line x1="240" y1="84" x2="400" y2="84"/><line x1="240" y1="112" x2="400" y2="112"/><line x1="240" y1="140" x2="400" y2="140"/></g>' +
+      '<g fill="#CDBBA6"><rect x="0" y="196" width="400" height="24"/><rect x="30" y="172" width="360" height="24"/><rect x="60" y="148" width="330" height="24"/><rect x="90" y="124" width="300" height="24"/><rect x="120" y="100" width="270" height="24"/><rect x="150" y="76" width="240" height="24"/></g>' +
+      '<g fill="#A8947B" opacity=".6"><rect x="0" y="196" width="400" height="4"/><rect x="30" y="172" width="360" height="4"/><rect x="60" y="148" width="330" height="4"/><rect x="90" y="124" width="300" height="4"/><rect x="120" y="100" width="270" height="4"/><rect x="150" y="76" width="240" height="4"/></g>' +
+      '<line x1="20" y1="206" x2="240" y2="78" stroke="#2B2E38" stroke-width="4" stroke-linecap="round"/>' +
+      '<g stroke="#2B2E38" stroke-width="3"><line x1="44" y1="192" x2="44" y2="176"/><line x1="84" y1="168" x2="84" y2="152"/><line x1="124" y1="144" x2="124" y2="128"/><line x1="164" y1="120" x2="164" y2="104"/><line x1="204" y1="96" x2="204" y2="82"/></g>' +
+      '<rect x="326" y="120" width="30" height="24" rx="4" fill="#7E9B8A"/><ellipse cx="341" cy="112" rx="16" ry="12" fill="#5C8A6E"/>' +
+      '</svg>',
+    rabbit: '<svg class="photo-svg" viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
+      '<defs><linearGradient id="sc-rab" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#CFDCEC"/><stop offset="1" stop-color="#ECE2D6"/></linearGradient></defs>' +
+      '<rect width="400" height="220" fill="url(#sc-rab)"/>' +
+      '<path d="M0 118 Q100 96 200 112 T400 104 V220 H0Z" fill="#7FA085"/>' +
+      '<ellipse cx="60" cy="120" rx="46" ry="30" fill="#4F7358"/><ellipse cx="352" cy="116" rx="52" ry="34" fill="#4F7358"/>' +
+      '<g stroke="#5E8266" stroke-width="3" stroke-linecap="round"><line x1="86" y1="190" x2="86" y2="160"/><line x1="118" y1="200" x2="118" y2="172"/><line x1="300" y1="196" x2="300" y2="168"/><line x1="330" y1="186" x2="330" y2="158"/></g>' +
+      '<g><circle cx="86" cy="156" r="8" fill="#F4B6C2"/><circle cx="118" cy="168" r="7" fill="#F6D67A"/><circle cx="300" cy="164" r="8" fill="#FFFFFF"/><circle cx="330" cy="154" r="7" fill="#F4B6C2"/><circle cx="104" cy="184" r="6" fill="#FFFFFF"/><circle cx="316" cy="180" r="6" fill="#F6D67A"/></g>' +
+      '<ellipse cx="208" cy="168" rx="34" ry="24" fill="#FFFFFF"/><circle cx="238" cy="142" r="17" fill="#FFFFFF"/>' +
+      '<ellipse cx="232" cy="112" rx="6" ry="22" fill="#FFFFFF" transform="rotate(-8 232 112)"/><ellipse cx="246" cy="114" rx="6" ry="22" fill="#FFFFFF" transform="rotate(8 246 114)"/>' +
+      '<ellipse cx="232" cy="112" rx="2.5" ry="14" fill="#F4B6C2" transform="rotate(-8 232 112)"/><ellipse cx="246" cy="114" rx="2.5" ry="14" fill="#F4B6C2" transform="rotate(8 246 114)"/>' +
+      '<circle cx="244" cy="140" r="2.2" fill="#2E2A28"/><circle cx="252" cy="146" r="2" fill="#E88AA6"/>' +
+      '<circle cx="176" cy="176" r="8" fill="#FFFFFF"/>' +
+      '</svg>',
+    persimmon: '<svg class="photo-svg" viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
+      '<defs><linearGradient id="sc-pers" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F4D9A6"/><stop offset="1" stop-color="#EAB96C"/></linearGradient></defs>' +
+      '<rect width="400" height="220" fill="url(#sc-pers)"/>' +
+      '<circle cx="86" cy="56" r="26" fill="#FFF1CC" opacity=".8"/>' +
+      '<rect y="136" width="400" height="84" fill="#B8A78F"/><rect y="126" width="400" height="14" fill="#8F7F68"/>' +
+      '<g stroke="#9C8B74" stroke-width="2" opacity=".7"><line x1="40" y1="136" x2="40" y2="220"/><line x1="120" y1="136" x2="120" y2="220"/><line x1="200" y1="136" x2="200" y2="220"/><line x1="280" y1="136" x2="280" y2="220"/><line x1="360" y1="136" x2="360" y2="220"/><line x1="0" y1="170" x2="400" y2="170"/><line x1="0" y1="198" x2="400" y2="198"/></g>' +
+      '<path d="M268 220 C262 170 270 120 250 86 C240 66 246 44 272 34" stroke="#4A3622" stroke-width="12" fill="none" stroke-linecap="round"/>' +
+      '<path d="M254 88 C220 80 200 64 190 46 M258 70 C286 62 306 48 318 30 M262 52 C250 36 252 24 262 12" stroke="#4A3622" stroke-width="7" fill="none" stroke-linecap="round"/>' +
+      '<g fill="#56743F"><ellipse cx="196" cy="44" rx="26" ry="14" transform="rotate(-24 196 44)"/><ellipse cx="314" cy="32" rx="28" ry="15" transform="rotate(20 314 32)"/><ellipse cx="238" cy="58" rx="22" ry="12"/><ellipse cx="292" cy="70" rx="22" ry="12"/></g>' +
+      '<g fill="#E07B2A"><circle cx="190" cy="78" r="8"/><circle cx="214" cy="96" r="7"/><circle cx="306" cy="70" r="8"/><circle cx="326" cy="92" r="7"/><circle cx="250" cy="102" r="8"/><circle cx="274" cy="110" r="6.5"/><circle cx="292" cy="112" r="7"/><circle cx="228" cy="70" r="6"/></g>' +
+      '<g fill="#F2A24F"><circle cx="187" cy="75" r="2.6"/><circle cx="303" cy="67" r="2.6"/><circle cx="247" cy="99" r="2.6"/></g>' +
+      '</svg>',
+    pojang: '<svg class="photo-svg" viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
+      '<defs><linearGradient id="sc-poj" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#17273B"/><stop offset="1" stop-color="#2E4A5C"/></linearGradient></defs>' +
+      '<rect width="400" height="220" fill="url(#sc-poj)"/>' +
+      '<circle cx="70" cy="42" r="16" fill="#E8EEF2" opacity=".35"/>' +
+      '<rect y="176" width="400" height="44" fill="#22303D"/>' +
+      '<path d="M0 190 H400" stroke="#3E5266" stroke-width="3" stroke-dasharray="18 14"/>' +
+      '<rect x="140" y="128" width="150" height="70" fill="#FFC66B" opacity=".14"/>' +
+      '<path d="M128 138 L215 88 L302 138Z" fill="#D9772F"/>' +
+      '<path d="M128 138 L215 88 L302 138" stroke="#B65F20" stroke-width="5" fill="none"/>' +
+      '<line x1="130" y1="138" x2="130" y2="198" stroke="#131C28" stroke-width="5"/><line x1="300" y1="138" x2="300" y2="198" stroke="#131C28" stroke-width="5"/>' +
+      '<rect x="150" y="150" width="130" height="44" rx="4" fill="#FFD27D" opacity=".92"/>' +
+      '<rect x="164" y="162" width="44" height="24" rx="3" fill="#C9862F" opacity=".65"/><rect x="222" y="160" width="44" height="28" rx="3" fill="#B9752A" opacity=".6"/>' +
+      '<circle cx="215" cy="144" r="7" fill="#FFF0C2"/>' +
+      '<ellipse cx="200" cy="120" rx="20" ry="10" fill="#FFFFFF" opacity=".25"/><ellipse cx="232" cy="108" rx="14" ry="8" fill="#FFFFFF" opacity=".2"/>' +
+      '<g fill="#101923"><rect x="124" y="198" width="28" height="6" rx="3"/><rect x="278" y="198" width="28" height="6" rx="3"/><rect x="168" y="198" width="22" height="5" rx="2.5"/><rect x="240" y="198" width="22" height="5" rx="2.5"/></g>' +
+      '<line x1="62" y1="198" x2="62" y2="60" stroke="#101923" stroke-width="5"/><circle cx="62" cy="56" r="20" fill="#FFD98A" opacity=".16"/><circle cx="62" cy="56" r="7" fill="#FFD98A"/>' +
+      '</svg>',
+    pending: '<svg class="photo-svg" viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
+      '<defs><linearGradient id="sc-pend" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F3DFC4"/><stop offset="1" stop-color="#E8C59B"/></linearGradient></defs>' +
+      '<rect width="400" height="220" fill="url(#sc-pend)"/>' +
+      '<path d="M0 160 Q100 140 200 156 T400 148 V220 H0Z" fill="#C9A987"/>' +
+      '<g fill="#8C6E52"><rect x="40" y="120" width="52" height="44"/><path d="M34 120 L66 96 L98 120Z"/><rect x="290" y="112" width="60" height="52"/><path d="M284 112 L320 86 L356 112Z"/></g>' +
+      '<circle cx="200" cy="100" r="44" fill="#FFFFFF" opacity=".55"/>' +
+      '<circle cx="200" cy="100" r="44" fill="none" stroke="#8A4E0E" stroke-width="3" stroke-dasharray="7 7" opacity=".8"/>' +
+      '<text x="200" y="115" text-anchor="middle" font-size="44" font-weight="900" fill="#8A4E0E" opacity=".85">?</text>' +
+      '<path d="M120 190 h50 v10 h-50z M230 186 h54 v10 h-54z" fill="#A98562"/>' +
+      '</svg>'
+  };
+
+  function sceneSVG(key) { return SCENES[key] || SCENES.pending; }
+  function photoMarkup(sp) {
+    if (sp.photoData) return '<img class="photo-img" src="' + sp.photoData + '" alt="' + esc(sp.title) + ' 현장 직찍 사진">';
+    return sceneSVG(sp.photo || 'pending');
+  }
+
+  /* ================= render: header / starter / map ================= */
+  function renderHeader() {
+    const lv = levelFor(S.xp);
+    const nx = nextLevel(S.xp);
+    $('#lvPill').textContent = 'Lv.' + lv.lv + ' ' + lv.name;
+    const pct = nx ? Math.max(0, Math.min(100, ((S.xp - lv.min) / (nx.min - lv.min)) * 100)) : 100;
+    $('#xpFill').style.width = pct + '%';
+    $('#xpLabel').textContent = nx ? (S.xp + ' / ' + nx.min + ' XP') : (S.xp + ' XP · MAX');
+    const rem = boosterRemain();
+    const pill = $('#boosterPill');
+    if (rem > 0) { pill.hidden = false; pill.textContent = '🔥 2배 ' + fmtHMS(rem); }
+    else pill.hidden = true;
+  }
+
+  function renderStarterBar() {
+    const html = ZONE_ORDER.map(function (z) {
+      const unlocked = S.unlocked.indexOf(z) !== -1;
+      const starter = S.starter === z;
+      const cls = starter ? 'is-starter' : (unlocked ? 'is-open' : 'is-locked');
+      const tag = starter ? '🏠' : (unlocked ? '✓' : '🔒');
+      return '<button type="button" class="start-chip ' + cls + '" data-action="set-starter" data-zone="' + z + '" aria-pressed="' + (starter ? 'true' : 'false') + '" aria-label="' + ZONES[z].name + (starter ? ' 출발 동네' : (unlocked ? ' 열림' : ' 잠김')) + '"><span>' + tag + '</span>' + ZONES[z].name + '</button>';
+    }).join('');
+    $('#starterChips').innerHTML = html;
+  }
+
+  function pinEmoji(sp) {
+    if (sp.role === 'prophet') return sp.state === 'open' ? '🔥' : '🔮';
+    return ROLES[sp.role] ? ROLES[sp.role].emoji : '📍';
+  }
+  function pinHTML(sp) {
+    const locked = S.unlocked.indexOf(sp.zone) === -1;
+    const cls = 'pin role-' + sp.role + ' state-' + sp.state + (sp.myRole ? ' is-mine' : '') + (locked ? ' is-locked' : '');
+    const aria = esc(sp.title) + ' (' + ZONES[sp.zone].name + (locked ? ' 잠김' : '') + ')';
+    return '<button type="button" class="' + cls + '" data-action="open-spot" data-id="' + sp.id + '" style="left:' + (sp.x / 400 * 100).toFixed(2) + '%;top:' + (sp.y / 440 * 100).toFixed(2) + '%" aria-label="' + aria + '"' + (sp.lab === 'top' ? ' data-lab="top"' : '') + '>' +
+      '<span class="pin-dot">' + pinEmoji(sp) + '</span>' +
+      '<span class="pin-label">' + esc(sp.short || shortTitle(sp.title)) + '</span>' +
+      (sp.myRole ? '<span class="pin-mine">★</span>' : '') +
+      (locked ? '<span class="pin-lock">🔒</span>' : '') +
+      '</button>';
+  }
+
+  function renderMap() {
+    const map = $('#map');
+    ZONE_ORDER.forEach(function (z) { map.classList.toggle('locked-' + z, S.unlocked.indexOf(z) === -1); });
+    $('#pinLayer').innerHTML = S.spots.map(pinHTML).join('');
+    $('#zoneLayer').innerHTML = ZONE_ORDER.map(function (z) {
+      return '<div class="zone-tag" data-zone="' + z + '" style="left:' + ZONE_TAG[z].x + '%;top:' + ZONE_TAG[z].y + '%">' +
+        '<span class="zone-name">' + ZONES[z].name + '</span>' +
+        '<span class="zone-lock">🔒 Lv.2</span></div>';
+    }).join('');
+  }
+
+  /* ================= render: quests ================= */
+  function questCardHTML(sp) {
+    const locked = S.unlocked.indexOf(sp.zone) === -1;
+    const open = sp.state === 'open';
+    let status;
+    if (locked) status = '<div class="quest-status lock">🔒 ' + ZONES[sp.zone].name + ' 잠김 — 구경만 가능</div>';
+    else if (open) status = '<div class="quest-status open">🔥 오픈됨 · 콜럼버스 대기 (+50 XP)</div>';
+    else status = '<div class="quest-status wait">⏳ 공감 ' + (sp.agree || 0) + '/' + (sp.need || 2) + ' · ' + (isWaitReady(sp) ? '30분 대기 완료' : '대기 <span data-countdown="wait" data-id="' + sp.id + '">' + fmtHMS(waitRemain(sp)) + '</span>') + ' · 2개 모이면 오픈</div>';
+    return '<button type="button" class="quest-card' + (locked ? ' is-locked' : '') + '" data-action="open-spot" data-id="' + sp.id + '">' +
+      '<span class="quest-thumb">' + photoMarkup(sp) + (locked ? '<span class="thumb-lock">🔒 Lv.2</span>' : '') + '</span>' +
+      '<span class="quest-info">' +
+      '<span class="quest-tags"><span class="role-stamp sm role-prophet">' + (open ? '🔥' : '🔮') + ' 예언자</span><span class="zone-chip">' + ZONES[sp.zone].name + '</span>' + (sp.myRole ? '<span class="tag tag-mine">내 예언</span>' : '') + '</span>' +
+      '<span class="quest-title" style="display:block">' + esc(sp.title) + '</span>' +
+      status +
+      '</span></button>';
+  }
+
+  function renderQuests() {
+    const all = S.spots.filter(function (s) { return s.role === 'prophet'; });
+    const mine = all.filter(function (s) { return S.unlocked.indexOf(s.zone) !== -1; });
+    const lockedList = all.filter(function (s) { return S.unlocked.indexOf(s.zone) === -1; });
+    const isMine = ui.questFilter !== 'locked';
+    const list = (isMine ? mine : lockedList).slice().sort(function (a, b) {
+      return ((b.state === 'open') ? 1 : 0) - ((a.state === 'open') ? 1 : 0);
+    });
+    const cards = list.map(questCardHTML).join('');
+    let empty = '';
+    if (!list.length) {
+      if (isMine) empty = '내 동네에 열려 있는 예언 깃발이 없어요. 직접 하나 꽂아 볼까요?';
+      else empty = lockedList.length === 0 ? '모든 동네가 열려 있어요 — 잠긴 동네가 없습니다!' : '잠긴 동네에 예언 깃발이 없어요.';
+    }
+    $('#questBody').innerHTML =
+      '<div class="section-head"><h2 class="page-title">📜 퀘스트</h2><p class="page-sub">예언 깃발이 열리면 콜럼버스가 첫 직찍(+50 XP)을 가져가요.</p></div>' +
+      '<div class="seg" role="tablist">' +
+      '<button type="button" class="seg-btn ' + (isMine ? 'is-on' : '') + '" data-action="quest-filter" data-filter="mine">내 동네 <span>' + mine.length + '</span></button>' +
+      '<button type="button" class="seg-btn ' + (!isMine ? 'is-on' : '') + '" data-action="quest-filter" data-filter="locked">잠긴 동네 구경 <span>' + lockedList.length + '</span></button>' +
+      '</div>' +
+      '<div class="quest-list">' + (cards || '<div class="empty-card">' + empty + '</div>') + '</div>' +
+      (isMine ? '<button type="button" class="btn btn-amber block" data-action="open-prophecy">🔮 + 예언 깃발 꽂기</button>' : '') +
+      ((!isMine && lockedList.length) ? '<p class="quest-note">🔒 잠긴 동네는 <b>구경 OK · 활동 잠금</b>. Lv.2(60 XP) 달성 또는 친구 초대로 열려요.</p>' : '');
+  }
+
+  /* ================= render: record ================= */
+  function myPinRow(sp) {
+    const r = sp.myRole;
+    const canLike = r !== 'prophet';
+    let meta;
+    if (r === 'prophet') meta = sp.state === 'open' ? '🔥 오픈됨 · 콜럼버스 대기' : '⏳ 공감 ' + (sp.agree || 0) + '/' + (sp.need || 2) + ' · 대기중';
+    else meta = '♥ ' + (sp.likes || 0);
+    return '<div class="my-pin">' +
+      '<button type="button" class="my-pin-open" data-action="open-spot" data-id="' + sp.id + '">' +
+      '<span class="mini-thumb">' + photoMarkup(sp) + '</span>' +
+      '<span class="my-pin-info">' +
+      '<span class="my-pin-title">' + esc(sp.title) + '</span>' +
+      '<span class="my-pin-meta"><span class="role-stamp sm role-' + r + '">' + ROLES[r].emoji + ' ' + ROLES[r].name + '</span><span>' + ZONES[sp.zone].name + '</span><span>' + meta + '</span></span>' +
+      '</span></button>' +
+      (canLike ? '<button type="button" class="btn btn-soft sm" data-action="like-receive" data-id="' + sp.id + '">👍 +2 XP</button>' : '') +
+      '</div>';
+  }
+
+  function renderRecord() {
+    const lv = levelFor(S.xp);
+    const nx = nextLevel(S.xp);
+    const pct = nx ? Math.max(0, Math.min(100, ((S.xp - lv.min) / (nx.min - lv.min)) * 100)) : 100;
+    const myPins = S.spots.filter(function (s) { return !!s.myRole; });
+    const counts = { prophet: 0, columbus: 0, pioneer: 0, lord: 0 };
+    S.spots.forEach(function (sp) { if (sp.myRole && counts[sp.myRole] !== undefined) counts[sp.myRole]++; });
+    const rem = boosterRemain();
+
+    const badges = ROLE_ORDER.map(function (r) {
+      const earned = counts[r] > 0;
+      return '<div class="badge-item role-' + r + (earned ? ' is-earned' : '') + '">' +
+        '<span class="badge-emoji">' + ROLES[r].emoji + '</span>' +
+        '<span class="badge-name">' + ROLES[r].name + (earned ? ' · ' + counts[r] + '회' : '') + '</span>' +
+        '<span class="badge-sub">' + ROLES[r].rule + '</span></div>';
+    }).join('');
+
+    const pinsHtml = myPins.length
+      ? myPins.map(myPinRow).join('')
+      : '<div class="empty-mini">아직 맡은 스팟이 없어요. 예언 깃발을 꽂거나, 콜럼버스·개척자·영주에 도전해 보세요!</div>';
+
+    const rankers = [
+      { name: '새벽라이더', xp: 220, zone: '덕계동' },
+      { name: '산책러_덕계', xp: 140, zone: '덕계동' },
+      { name: '평산달빛', xp: 95, zone: '평산동' },
+      { name: '옛길산책', xp: 70, zone: '서창동' },
+      { name: '계단수집가', xp: 45, zone: '평산동' },
+      { name: '정석 님', xp: S.xp, zone: ZONES[S.starter].name, me: true }
+    ].sort(function (a, b) { return b.xp - a.xp || (a.me ? -1 : 1); });
+
+    const rankHtml = rankers.map(function (r, i) {
+      return '<li class="rank-row' + (r.me ? ' is-me' : '') + '">' +
+        '<span class="rank-no">' + (i + 1) + '</span>' +
+        '<span class="rank-name">' + r.name + (r.me ? ' <em>나</em>' : '') + '</span>' +
+        '<span class="rank-zone">' + r.zone + '</span>' +
+        '<span class="rank-xp">' + r.xp + ' XP</span></li>';
+    }).join('');
+
+    const boosterHtml = rem > 0
+      ? '<div class="booster-head"><h3 class="sec-title">초대 부스터</h3><span class="pill-live">사용 중</span></div>' +
+        '<div class="booster-count"><span data-countdown="booster">' + fmtHMS(rem) + '</span> 남음</div>' +
+        '<p class="sec-desc">🔥 24시간 포인트 2배 부스터! 지금 얻는 모든 XP가 2배예요. (콜럼버스 +50 → +100)</p>'
+      : '<div class="booster-head"><h3 class="sec-title">초대 부스터</h3></div>' +
+        '<p class="sec-desc">친구가 내 코드로 첫 직찍 1장을 완료하면 — 둘 다 <b>24시간 포인트 2배</b>! 친구가 사는 옆 동네 1곳도 열려요.</p>' +
+        '<button type="button" class="btn btn-teal block" style="margin-top:10px" data-action="open-invite">👥 친구 초대하기</button>';
+
+    $('#recordBody').innerHTML =
+      '<section class="record-hero">' +
+      '<div class="record-top"><div><div class="record-cap">랭킹 · 내 기록</div><div class="record-name">정석 님</div></div>' +
+      '<span class="lv-badge">Lv.' + lv.lv + ' ' + lv.name + '</span></div>' +
+      '<div class="record-xp"><strong>' + S.xp + '</strong><span>XP</span></div>' +
+      '<div class="xp-track" aria-hidden="true"><div class="xp-fill" style="width:' + pct + '%"></div></div>' +
+      '<div class="record-next">' + (nx ? ('Lv.' + nx.lv + ' ' + nx.name + '까지 ' + (nx.min - S.xp) + ' XP 남았어요') : '최고 레벨 달성!') + '</div>' +
+      '</section>' +
+      '<section class="card"><h3 class="sec-title">내 역할 배지</h3><div class="badge-grid">' + badges + '</div></section>' +
+      '<section class="card"><h3 class="sec-title">내가 맡은 스팟 <span class="sec-cap">' + myPins.length + '개</span></h3>' + pinsHtml + '</section>' +
+      '<section class="card booster-card">' + boosterHtml + '</section>' +
+      '<section class="card"><h3 class="sec-title">동네 랭킹 <span class="sec-cap">테스트용 가상 이웃</span></h3><ol class="rank-list">' + rankHtml + '</ol></section>' +
+      '<div class="record-foot"><button type="button" class="btn btn-danger-outline block" data-action="reset-request">🧪 테스트 초기화</button></div>';
+  }
+
+  /* ================= render: narouter 4-cut ================= */
+  function narouterCuts() {
+    const withLord = S.spots.filter(function (s) { return !!s.lord; }).slice().sort(function (a, b) { return b.likes - a.likes; });
+    const topLord = withLord[0] || null;
+    const colList = S.spots.filter(function (s) { return s.role === 'columbus'; }).slice().sort(function (a, b) { return b.likes - a.likes; });
+    const colSpot = colList[0] || null;
+    const pioneerList = S.spots.filter(function (s) { return s.role === 'pioneer'; }).slice().sort(function (a, b) { return b.likes - a.likes; });
+    const topPioneer = pioneerList[0] || null;
+    const prophets = S.spots.filter(function (s) { return s.role === 'prophet'; }).slice().sort(function (a, b) {
+      const ao = a.state === 'open' ? 1 : 0, bo = b.state === 'open' ? 1 : 0;
+      if (bo !== ao) return bo - ao;
+      if ((b.agree || 0) !== (a.agree || 0)) return (b.agree || 0) - (a.agree || 0);
+      return (b.createdAt || 0) - (a.createdAt || 0);
+    });
+    const colFallback = colSpot ? null : (prophets.find(function (s) { return s.state === 'open'; }) || prophets[0] || null);
+    const excludeId = colSpot ? colSpot.id : (colFallback ? colFallback.id : null);
+    const hotProphet = prophets.find(function (s) { return s.id !== excludeId; }) || prophets[0] || null;
+
+    return [
+      { slot: 'lord', stamp: '👑 영주', role: 'lord', spot: topLord, pending: false },
+      { slot: 'columbus', stamp: colSpot ? '🧭 콜럼버스' : '🧭 콜럼버스 모집 중', role: 'columbus', spot: colSpot || colFallback, pending: !colSpot },
+      { slot: 'pioneer', stamp: '🚩 개척자', role: 'pioneer', spot: topPioneer, pending: false },
+      { slot: 'prophet', stamp: '🔮 화제의 예언', role: 'prophet', spot: hotProphet, pending: false }
+    ];
+  }
+
+  function cutMetaText(c) {
+    const sp = c.spot;
+    if (!sp) return '아직 없음';
+    if (c.pending) return ZONES[sp.zone].name + ' · ' + (sp.state === 'open' ? '🔥 오픈 · 첫 직찍 대기' : '공감 ' + (sp.agree || 0) + '/2');
+    if (sp.role === 'lord') return ZONES[sp.zone].name + ' · 좋아요 ' + (sp.likes || 0) + ' · 영주 ' + (sp.lord || '');
+    if (sp.role === 'columbus') return ZONES[sp.zone].name + ' · 좋아요 ' + (sp.likes || 0) + ' · 콜럼버스 ' + (sp.original || sp.lord || '');
+    if (sp.role === 'pioneer') return ZONES[sp.zone].name + ' · 좋아요 ' + (sp.likes || 0) + ' · 개척자 ' + (sp.original || '');
+    return ZONES[sp.zone].name + ' · ' + (sp.state === 'open' ? '🔥 오픈 · 콜럼버스 대기' : '공감 ' + (sp.agree || 0) + '/' + (sp.need || 2));
+  }
+
+  function renderNarouter() {
+    const cuts = narouterCuts();
+    let selectedCut = null;
+    cuts.forEach(function (c) { if (c.spot && c.spot.id === ui.narouterSelected) selectedCut = c; });
+
+    const cards = cuts.map(function (c) {
+      const sp = c.spot;
+      if (!sp) {
+        return '<div class="cut-card is-empty"><div class="cut-photo"><span class="cut-empty-bg">📍</span></div>' +
+          '<div class="cut-body"><div class="cut-title">' + c.stamp + '</div><div class="cut-meta">아직 주인공 없음</div></div></div>';
+      }
+      const locked = S.unlocked.indexOf(sp.zone) === -1;
+      const sel = ui.narouterSelected === sp.id;
+      return '<button type="button" class="cut-card' + (sel ? ' is-selected' : '') + '" data-action="narouter-cut" data-id="' + sp.id + '">' +
+        '<span class="cut-photo">' + photoMarkup(sp) +
+        '<span class="role-stamp sm role-' + c.role + '">' + c.stamp + '</span>' +
+        (locked ? '<span class="cut-lock">🔒 Lv.2</span>' : '') +
+        '</span>' +
+        '<span class="cut-body">' +
+        '<span class="cut-title" style="display:block">' + esc(sp.title) + '</span>' +
+        '<span class="cut-meta">' + esc(cutMetaText(c)) + '</span>' +
+        '</span></button>';
+    }).join('');
+
+    let actionHtml = '';
+    if (selectedCut && selectedCut.spot) {
+      const sp = selectedCut.spot;
+      const locked = S.unlocked.indexOf(sp.zone) === -1;
+      let sub = cutMetaText(selectedCut);
+      if (locked) sub += ' · 🔒 잠김 (구경 OK)';
+      else if (selectedCut.pending) sub += ' · 콜럼버스 도전 가능';
+      actionHtml = '<div class="cut-action" id="cutAction">' +
+        '<div class="cut-action-info"><span class="role-stamp sm role-' + selectedCut.role + '">' + selectedCut.stamp + '</span><strong>' + esc(sp.title) + '</strong><span>' + esc(sub) + '</span></div>' +
+        '<button type="button" class="btn btn-primary block lg" data-action="narouter-go" data-id="' + sp.id + '">📍 직접 가서 찍고 영주 도전하기</button>' +
+        '</div>';
+    }
+
+    $('#narouterBody').innerHTML =
+      '<div class="section-head"><h2 class="page-title">📰 나·루터 연동</h2><p class="page-sub">동네 한 컷 스팟이 나·루터 대문 4컷에 자동으로 올라가는 미리보기예요.</p></div>' +
+      '<section class="nr-preview card">' +
+      '<div class="nr-bar"><span class="nr-logo">나<span class="dot">·</span>루터</span><span class="nr-url">narouter.kr · 오늘의 나루터</span></div>' +
+      '<div class="nr-body">' +
+      '<div class="nr-head"><h2 class="nr-title">오늘의 나루터</h2><span class="nr-live">● 동네 한 컷 자동 연동</span></div>' +
+      '<div class="cut-grid" id="cutGrid">' + cards + '</div>' +
+      actionHtml +
+      '<div class="nr-note"><h3>4컷은 이렇게 채워져요</h3>' +
+      '<p>👑 <b>영주</b> · 🚩 <b>핫스팟(개척자)</b> → 검증 끝난 동네 명소로 외지인·검색 유입용 신뢰 콘텐츠</p>' +
+      '<p>🧭 <b>콜럼버스</b> · 🔮 <b>화제의 예언</b> → 방금 올라온 따끈한 스팟으로 “여기 우리 집 앞인데?” 역유입</p>' +
+      '<p>카드를 탭하면 <b>직접 가서 찍고 영주 도전하기</b> 버튼이 나타나요. 내가 콜럼버스·개척자가 되면 이 4컷이 바로 바뀝니다!</p>' +
+      '</div></div></section>';
+  }
+
+  /* ================= render: sheet ================= */
+  function metaLine(sp) {
+    if (sp.role === 'prophet') {
+      let t = '예언자 ' + (sp.author || '이웃');
+      if (sp.state === 'waiting') t += ' · 공감 ' + (sp.agree || 0) + '/' + (sp.need || 2) + ' · ' + (isWaitReady(sp) ? '30분 대기 완료' : '대기 ' + fmtHMS(waitRemain(sp)));
+      if (sp.state === 'open') t += ' · 공감 ' + (sp.agree || 0) + '/' + (sp.need || 2) + ' · 🔥 오픈';
+      return t;
+    }
+    const parts = [];
+    if (sp.original) parts.push('원조 ' + (sp.role === 'pioneer' ? '개척자' : '콜럼버스') + ' ' + sp.original);
+    if (sp.lord) parts.push('현직 영주 ' + sp.lord);
+    return parts.join(' · ');
+  }
+
+  function sheetStats(sp) {
+    if (sp.role === 'prophet' && sp.state !== 'open' && !sp.myRole) {
+      return '<div class="stat-row">' +
+        '<div class="stat-box"><div class="k">이웃 공감</div><div class="v">👍 ' + (sp.agree || 0) + '/' + (sp.need || 2) + '</div></div>' +
+        '<div class="stat-box"><div class="k">30분 대기</div><div class="v">' + (isWaitReady(sp) ? '완료' : fmtHMS(waitRemain(sp))) + '</div></div>' +
+        '<div class="stat-box"><div class="k">동네</div><div class="v">' + ZONES[sp.zone].name + '</div></div></div>';
+    }
+    if (sp.role === 'prophet') {
+      return '<div class="stat-row">' +
+        '<div class="stat-box"><div class="k">이웃 공감</div><div class="v">👍 ' + (sp.agree || 0) + '/' + (sp.need || 2) + '</div></div>' +
+        '<div class="stat-box"><div class="k">좋아요</div><div class="v">♥ ' + (sp.likes || 0) + '</div></div>' +
+        '<div class="stat-box"><div class="k">보상</div><div class="v">콜럼버스 +50</div></div></div>';
+    }
+    return '<div class="stat-row">' +
+      '<div class="stat-box"><div class="k">좋아요</div><div class="v">♥ ' + (sp.likes || 0) + '</div></div>' +
+      '<div class="stat-box"><div class="k">현직 영주</div><div class="v">' + esc(sp.lord || '—') + '</div></div>' +
+      '<div class="stat-box"><div class="k">원조</div><div class="v">' + esc(sp.original || '—') + '</div></div></div>';
+  }
+
+  function sheetActions(sp, locked) {
+    const zname = ZONES[sp.zone].name;
+    if (locked) {
+      let dis = '';
+      if (sp.role === 'prophet' && sp.state === 'waiting') {
+        dis = '<button type="button" class="btn btn-amber block lg" disabled>🔮 예언 깃발 꽂기 · 공감 +1 🔒</button>';
+      } else if (sp.role === 'prophet') {
+        dis = '<button type="button" class="btn btn-teal block lg" disabled>🧭 콜럼버스 도전 (+50 XP) 🔒</button>';
+      } else {
+        dis = '<button type="button" class="btn btn-primary block lg" disabled>👑 영주 도전 🔒</button>' +
+          '<button type="button" class="btn btn-soft block" disabled>👍 좋아요 누르기 🔒</button>';
+      }
+      return '<div class="lock-banner">🔒 ' + zname + ' 잠김 — Lv.2 달성 또는 친구 초대로 해제!</div>' +
+        '<p class="view-note">구경은 OK! 사진과 이야기, 좋아요는 그대로 볼 수 있어요. 활동 버튼만 잠겨 있어요.</p>' +
+        '<div class="lock-btns">' + dis +
+        '<button type="button" class="btn btn-soft block" data-action="open-invite">👥 친구 초대로 열기</button></div>';
+    }
+
+    if (sp.role === 'prophet' && sp.state === 'waiting') {
+      const ready = isWaitReady(sp);
+      const agreed = (sp.agree || 0) >= (sp.need || 2);
+      return '<div class="cond-list">' +
+        '<div class="cond' + (ready ? ' is-done' : '') + '"><span class="cond-ic">⏱</span>' +
+        '<div class="cond-main"><strong>30분 대기</strong><span>' + (ready ? '대기 완료' : fmtHMS(waitRemain(sp)) + ' 남음') + '</span></div>' +
+        (ready ? '<span class="cond-ok">완료</span>' : '<button type="button" class="btn btn-soft sm" data-action="skip-wait" data-id="' + sp.id + '">테스트용 30분 건너뛰기</button>') +
+        '</div>' +
+        '<div class="cond' + (agreed ? ' is-done' : '') + '"><span class="cond-ic">👍</span>' +
+        '<div class="cond-main"><strong>이웃 공감 ' + (sp.agree || 0) + '/' + (sp.need || 2) + '</strong><span>2개가 모이면 퀘스트 오픈</span></div>' +
+        (agreed ? '<span class="cond-ok">완료</span>' : '<button type="button" class="btn btn-amber sm" data-action="concede" data-id="' + sp.id + '">공감 +1 (테스트)</button>') +
+        '</div></div>' +
+        '<p class="act-note">공감 2개 + 30분이 지나면 🔥 퀘스트가 열려요. 열리면 콜럼버스가 첫 직찍로 <b>+50 XP</b>!</p>';
+    }
+
+    if (sp.role === 'prophet' && sp.state === 'open') {
+      return '<div class="quest-open-box"><strong>🔥 열린 예언 퀘스트</strong><span>아직 아무도 직찍하지 않았어요. 첫 직찍을 올리면 <b>최초 콜럼버스 +50 XP</b>!</span></div>' +
+        '<button type="button" class="btn btn-teal block lg" data-action="open-columbus" data-id="' + sp.id + '">🧭 콜럼버스 도전 · 첫 직찍 (+50 XP)</button>' +
+        '<p class="act-note">콜럼버스는 원조로 영구 보존돼요. 직찍는 <b>100% 현장 직찍 전용</b>!</p>';
+    }
+
+    if (sp.myRole) {
+      const r = sp.myRole;
+      let hold;
+      if (r === 'columbus') hold = '<strong>🏆 내가 최초 콜럼버스!</strong><span>원조 콜럼버스로 영구 보존 · 지금은 내가 현직 영주예요</span>';
+      else if (r === 'pioneer') hold = '<strong>🚩 내가 개척자 · 현직 영주!</strong><span>30일 좋아요 1위 유지 중</span>';
+      else if (r === 'lord') hold = '<strong>👑 내가 현직 영주!</strong><span>좋아요 1개 받을 때마다 +2 XP</span>';
+      else hold = '<strong>🔮 내 예언 깃발</strong><span>아직 열리지 않았어요</span>';
+      const boosted = boosterActive();
+      return '<div class="my-hold">' + hold + '</div>' +
+        '<button type="button" class="btn btn-primary block lg" data-action="like-receive" data-id="' + sp.id + '">👍 좋아요 받기 (테스트) · +' + (boosted ? 4 : 2) + ' XP</button>' +
+        '<p class="act-note">현직 영주는 30일 좋아요 1위. 좋아요 1개당 +2 XP(2배 부스터면 +4 XP)가 들어와요.</p>';
+    }
+
+    // someone else's pioneer / lord spot, unlocked
+    return '<div class="lord-box">' +
+      '<div><span class="lord-cap">현직 영주</span><strong>👑 ' + esc(sp.lord || '—') + '</strong></div>' +
+      '<div><span class="lord-cap">원조 ' + (sp.role === 'pioneer' ? '개척자' : '콜럼버스') + '</span><strong>' + esc(sp.original || '—') + '</strong></div>' +
+      '<div><span class="lord-cap">좋아요</span><strong>♥ ' + (sp.likes || 0) + '</strong></div>' +
+      '</div>' +
+      '<button type="button" class="btn btn-primary block lg" data-action="open-challenge" data-id="' + sp.id + '">👑 영주 도전 — 최신 직찍으로 더 높은 좋아요 받기</button>' +
+      '<button type="button" class="btn btn-soft block" data-action="like-give" data-id="' + sp.id + '">👍 좋아요 누르기 (테스트 +1)</button>' +
+      '<p class="act-note">도전 사진을 올리면 좋아요가 현직 영주(' + (sp.likes || 0) + ')를 넘어서며 영주 자리를 탈환해요.</p>';
+  }
+
+  function renderSheet() {
+    const root = $('#sheetRoot');
+    if (!ui.sheetSpot) { root.hidden = true; root.innerHTML = ''; return; }
+    const sp = findSpot(ui.sheetSpot);
+    if (!sp) { ui.sheetSpot = null; root.hidden = true; root.innerHTML = ''; return; }
+    const locked = S.unlocked.indexOf(sp.zone) === -1;
+    const chipTxt = ZONES[sp.zone].name + (locked ? ' · 🔒' : '');
+    const roleStamp = sp.role === 'prophet'
+      ? (sp.state === 'open' ? '🔥 예언자 · 오픈' : '🔮 예언자')
+      : (ROLES[sp.role].emoji + ' ' + ROLES[sp.role].name);
+    const chips = [];
+    if (sp.levelTag) chips.push('<span class="tag tag-gold">' + esc(sp.levelTag) + '</span>');
+    if (sp.myRole) chips.push('<span class="tag tag-mine">내 역할 · ' + ROLES[sp.myRole].name + '</span>');
+    if (sp.role === 'pioneer' && !sp.levelTag) chips.push('<span class="tag tag-gold">🚩 개척자 등록</span>');
+    root.innerHTML =
+      '<div class="sheet-backdrop" data-action="close-sheet"></div>' +
+      '<div class="sheet" role="dialog" aria-modal="true" aria-label="' + esc(sp.title) + '">' +
+      '<div class="sheet-scroll">' +
+      '<div class="sheet-hero">' + photoMarkup(sp) +
+      '<span class="role-stamp role-' + sp.role + '">' + roleStamp + '</span>' +
+      '<span class="zone-chip">' + chipTxt + '</span>' +
+      '<button type="button" class="sheet-close" data-action="close-sheet" aria-label="닫기">✕</button>' +
+      '</div>' +
+      '<div class="sheet-body">' +
+      '<h2 class="sheet-title">' + esc(sp.title) + '</h2>' +
+      (chips.length ? '<div class="sheet-chips">' + chips.join('') + '</div>' : '') +
+      '<p class="sheet-meta">' + esc(metaLine(sp)) + '</p>' +
+      (sp.memo ? '<p class="sheet-memo">' + esc(sp.memo) + '</p>' : '') +
+      sheetStats(sp) +
+      sheetActions(sp, locked) +
+      '</div></div></div>';
+    root.hidden = false;
+  }
+
+  function openSheet(id) { ui.sheetSpot = id; renderSheet(); syncScrollLock(); }
+  function closeSheet() { ui.sheetSpot = null; renderSheet(); syncScrollLock(); }
+  function syncScrollLock() { document.body.classList.toggle('locked-scroll', !!(ui.sheetSpot || ui.modal)); }
+
+  /* ================= modal ================= */
+  function openModal(obj) { ui.modal = obj; if (obj.type === 'invite') ui.inviteStep = 1; renderModal(); syncScrollLock(); }
+  function closeModal() {
+    ui.modal = null; ui.inviteStep = 1;
+    const root = $('#modalRoot'); root.hidden = true; root.innerHTML = '';
+    syncScrollLock();
+  }
+  function resetForm() { ui.form = { title: '', memo: '' }; }
+
+  function renderModal() {
+    const root = $('#modalRoot');
+    if (!ui.modal) { root.hidden = true; root.innerHTML = ''; return; }
+    let html = '';
+    const t = ui.modal.type;
+    if (t === 'lv2') html = lv2ModalHTML();
+    else if (t === 'invite') html = inviteModalHTML();
+    else if (t === 'camera') html = cameraModalHTML();
+    else if (t === 'prophecy') html = prophecyModalHTML();
+    else if (t === 'reset') html = resetModalHTML();
+    else if (t === 'roles') html = rolesModalHTML();
+    root.innerHTML = html;
+    root.hidden = false;
+  }
+
+  function lv2ModalHTML() {
+    const lz = lockedZones();
+    const list = lz.length
+      ? lz.map(function (z) { return '<button type="button" class="btn btn-teal block lg" data-action="unlock-zone" data-zone="' + z + '">🌫️ ' + ZONES[z].name + ' 열기 · 안개 걷기</button>'; }).join('')
+      : '<p class="modal-desc">모든 동네가 이미 열려 있어요! 이제 동네 전체에서 예언·콜럼버스·개척자·영주 도전을 자유롭게 즐겨 보세요.</p>';
+    return '<div class="modal-backdrop" data-action="close-modal"></div>' +
+      '<div class="modal-card modal-center lvup-card" role="dialog" aria-modal="true" aria-label="Lv.2 달성">' +
+      '<div class="lvup-emoji">🎉</div>' +
+      '<h2 class="lvup-title">Lv.2 단골 달성!</h2>' +
+      '<p class="lvup-desc">원하는 옆 동네 1곳을 열어 보세요!<br>안개가 걷히며 그 동네에서 예언·콜럼버스·개척자·영주 도전이 열려요.</p>' +
+      '<div class="unlock-list">' + list + '</div>' +
+      (lz.length ? '<button type="button" class="btn btn-soft block" data-action="close-modal">나중에</button>' : '<button type="button" class="btn btn-primary block" data-action="close-modal">확인</button>') +
+      '</div>';
+  }
+
+  function inviteModalHTML() {
+    const rem = boosterRemain();
+    const lz = lockedZones();
+    if (ui.inviteStep === 1) {
+      return '<div class="modal-backdrop" data-action="close-modal"></div>' +
+        '<div class="modal-card modal-sheet" role="dialog" aria-modal="true" aria-label="친구 초대">' +
+        '<div class="modal-head"><h2 class="modal-title">👥 친구 초대</h2><button type="button" class="icon-close" data-action="close-modal" aria-label="닫기">✕</button></div>' +
+        '<div class="invite-code"><span>내 초대 코드</span><strong>DHK-7K2M</strong></div>' +
+        '<ul class="invite-rules">' +
+        '<li><span>🔥</span><span>친구가 내 코드로 <b>첫 직찍 1장</b>을 완료하면 → <b>둘 다 24시간 포인트 2배</b></span></li>' +
+        '<li><span>🌫️</span><span>친구가 사는 <b>옆 동네 1곳</b>도 함께 열려요</span></li>' +
+        '<li><span>🧭</span><span>친구는 내 첫 예언 퀘스트를 콜럼버스로 찍어 줄 수 있어요</span></li>' +
+        '</ul>' +
+        '<button type="button" class="btn btn-teal block lg" data-action="simulate-invite">🎁 친구가 내 코드로 첫 직찍 1장 완료! (테스트)</button>' +
+        '<button type="button" class="btn btn-soft block" data-action="close-modal">닫기</button>' +
+        '</div>';
+    }
+    return '<div class="modal-backdrop" data-action="close-modal"></div>' +
+      '<div class="modal-card modal-sheet" role="dialog" aria-modal="true" aria-label="초대 완료">' +
+      '<div class="modal-head"><h2 class="modal-title">🎉 친구가 첫 직찍을 완료했어요!</h2><button type="button" class="icon-close" data-action="close-modal" aria-label="닫기">✕</button></div>' +
+      '<div class="boost-live"><div class="boost-big">🔥 24시간 포인트 2배 부스터 발동!</div>' +
+      '<div class="boost-count">남은 시간 <strong data-countdown="booster">' + fmtHMS(rem) + '</strong></div>' +
+      '<p>지금 받는 모든 XP가 2배! 콜럼버스 +50 → <b>+100 XP</b></p></div>' +
+      (lz.length
+        ? '<p class="invite-pick-cap">친구가 사는 옆 동네 1곳을 열어 보세요 — 안개가 걷혀요!</p>' +
+          '<div class="unlock-list">' + lz.map(function (z) { return '<button type="button" class="btn btn-teal block lg" data-action="invite-unlock" data-zone="' + z + '">🌫️ ' + ZONES[z].name + ' 열기</button>'; }).join('') + '</div>'
+        : '<p class="modal-desc">모든 동네가 이미 열려 있어요!</p>') +
+      '<button type="button" class="btn btn-soft block" data-action="close-modal">나중에</button>' +
+      '</div>';
+  }
+
+  function cameraModalHTML() {
+    const m = ui.modal;
+    const sp = m.spotId ? findSpot(m.spotId) : null;
+    const isPioneer = m.kind === 'pioneer';
+    let head = '📷 개척 직찍';
+    let ctx = '';
+    let confirmLabel = '🚩 이 직찍로 개척자 등록 (+30 XP)';
+    if (m.kind === 'columbus' && sp) {
+      head = '🧭 콜럼버스 도전';
+      ctx = '<div class="ctx-box"><span class="role-stamp sm role-prophet">🔥 열린 예언 퀘스트</span><strong>' + esc(sp.title) + '</strong><span>' + ZONES[sp.zone].name + ' · 첫 직찍을 올리면 <b>최초 콜럼버스 +50 XP</b></span></div>';
+      confirmLabel = '🧭 이 직찍로 콜럼버스 등록 (+50 XP)';
+    } else if (m.kind === 'challenge' && sp) {
+      head = '👑 영주 도전';
+      ctx = '<div class="ctx-box"><span class="role-stamp sm role-lord">👑 현직 영주 ' + esc(sp.lord || '') + '</span><strong>' + esc(sp.title) + '</strong><span>' + ZONES[sp.zone].name + ' · 좋아요 ' + (sp.likes || 0) + ' → 최신 직찍으로 탈환!</span></div>';
+      confirmLabel = '👑 이 직찍로 영주 도전 (좋아요 ' + ((sp.likes || 0) + 1) + ')';
+    } else {
+      ctx = '<div class="ctx-box"><span class="role-stamp sm role-pioneer">🚩 개척자</span><span>걷다가 마주친 숨은 스팟을 그 자리에서 직찍해 등록하면 <b>+30 XP</b>!</span></div>';
+    }
+    const has = !!(m.photoData || m.photoKey);
+    const preview = has
+      ? '<div class="cam-preview">' + (m.photoData ? '<img src="' + m.photoData + '" alt="직찍 미리보기">' : sceneSVG(m.photoKey)) + '</div>'
+      : '<div class="cam-empty"><strong>아직 사진이 없어요</strong><span>카메라로 직찍하거나 아래 테스트 샘플을 골라 주세요.</span></div>';
+    const samples = SAMPLES.map(function (s) {
+      return '<button type="button" class="sample-btn' + (m.photoKey === s.key ? ' is-sel' : '') + '" data-action="pick-sample" data-key="' + s.key + '">' +
+        '<span class="sample-thumb">' + sceneSVG(s.key) + '</span><span>' + s.label + '</span></button>';
+    }).join('');
+    const zonePicker = S.unlocked.map(function (z) {
+      return '<button type="button" class="zone-pick' + (m.zone === z ? ' is-sel' : '') + '" data-action="pick-zone" data-zone="' + z + '">' + ZONES[z].name + '</button>';
+    }).join('');
+    const btnCls = m.kind === 'columbus' ? 'btn-teal' : 'btn-primary';
+    return '<div class="modal-backdrop" data-action="close-modal"></div>' +
+      '<div class="modal-card modal-sheet" role="dialog" aria-modal="true" aria-label="' + head + '">' +
+      '<div class="modal-head"><h2 class="modal-title">' + head + '</h2><button type="button" class="icon-close" data-action="close-modal" aria-label="닫기">✕</button></div>' +
+      ctx +
+      '<div class="cam-badge"><span class="rec"></span> 100% 현장 직찍 전용 <small>갤러리 불러오기 없음</small></div>' +
+      preview +
+      '<label class="btn btn-primary block lg cam-btn" for="cameraInput">📷 카메라로 직찍하기</label>' +
+      '<input id="cameraInput" class="sr-only" type="file" accept="image/*" capture="environment">' +
+      '<div class="sample-cap">테스트용 직찍 샘플 — 실내에서도 체험</div>' +
+      '<div class="sample-row">' + samples + '</div>' +
+      (isPioneer
+        ? '<div class="field"><label for="fTitle">스팟 이름</label><input id="fTitle" type="text" maxlength="30" placeholder="예: 덕계 골목 붉은 벽돌 담" value="' + esc(ui.form.title) + '"></div>' +
+          '<div class="field"><label for="fMemo">한 줄 메모 (선택)</label><textarea id="fMemo" maxlength="90" placeholder="어떤 점이 좋았나요?">' + esc(ui.form.memo) + '</textarea></div>' +
+          '<div class="field"><label>동네 (열린 동네에서 선택)</label><div class="zone-picker">' + zonePicker + '</div></div>'
+        : '') +
+      (m.error ? '<p class="form-err" role="alert">' + esc(m.error) + '</p>' : '') +
+      '<button type="button" class="btn ' + btnCls + ' block lg" style="margin-top:12px" data-action="confirm-photo"' + (has ? '' : ' disabled') + '>' + confirmLabel + '</button>' +
+      '</div>';
+  }
+
+  function prophecyModalHTML() {
+    const m = ui.modal;
+    const zonePicker = S.unlocked.map(function (z) {
+      return '<button type="button" class="zone-pick' + (m.zone === z ? ' is-sel' : '') + '" data-action="pick-zone" data-zone="' + z + '">' + ZONES[z].name + '</button>';
+    }).join('');
+    return '<div class="modal-backdrop" data-action="close-modal"></div>' +
+      '<div class="modal-card modal-sheet" role="dialog" aria-modal="true" aria-label="예언 깃발 꽂기">' +
+      '<div class="modal-head"><h2 class="modal-title">🔮 예언 깃발 꽂기</h2><button type="button" class="icon-close" data-action="close-modal" aria-label="닫기">✕</button></div>' +
+      '<div class="guide-box"><strong>예언자 규칙</strong><span>집에서 핀만 찍어 두세요. <b>이웃 공감 2개 + 30분</b>이 지나면 퀘스트가 열려요. 열린 퀘스트의 첫 직찍은 콜럼버스가 <b>+50 XP</b>!</span></div>' +
+      '<div class="field"><label for="fTitle">예언할 장소 이름</label><input id="fTitle" type="text" maxlength="30" placeholder="예: 덕계천 다리 위 노을" value="' + esc(ui.form.title) + '"></div>' +
+      '<div class="field"><label for="fMemo">한 줄 예언 메모 (선택)</label><textarea id="fMemo" maxlength="90" placeholder="언제, 어떤 장면이 펼쳐지나요?">' + esc(ui.form.memo) + '</textarea></div>' +
+      '<div class="field"><label>동네 (열린 동네에서 선택)</label><div class="zone-picker">' + zonePicker + '</div></div>' +
+      (m.error ? '<p class="form-err" role="alert">' + esc(m.error) + '</p>' : '') +
+      '<button type="button" class="btn btn-amber block lg" style="margin-top:12px" data-action="confirm-prophecy">🔮 예언 깃발 투척하기 (+10 XP)</button>' +
+      '<p class="modal-hint">꽂은 뒤 상세 화면에서 <b>테스트용 30분 건너뛰기</b>와 <b>공감 +1</b>로 바로 열어 볼 수 있어요.</p>' +
+      '</div>';
+  }
+
+  function resetModalHTML() {
+    return '<div class="modal-backdrop" data-action="close-modal"></div>' +
+      '<div class="modal-card modal-center" role="dialog" aria-modal="true" aria-label="테스트 초기화">' +
+      '<h2 class="modal-title">🧪 테스트 초기화</h2>' +
+      '<p class="modal-desc">모든 XP·깃발·부스터·내 기록이 처음 상태로 돌아가요. 되돌릴 수 없어요.</p>' +
+      '<div class="modal-actions"><button type="button" class="btn btn-soft" data-action="close-modal">취소</button>' +
+      '<button type="button" class="btn btn-danger" data-action="reset-confirm">초기화</button></div></div>';
+  }
+
+  function rolesModalHTML() {
+    const rows = ROLE_ORDER.map(function (r) {
+      return '<div class="guide-row role-' + r + '"><span class="guide-emoji">' + ROLES[r].emoji + '</span>' +
+        '<span class="guide-main"><strong>' + ROLES[r].name + ' · ' + ROLES[r].rule + '</strong><span>' + ROLES[r].long + '</span></span></div>';
+    }).join('');
+    return '<div class="modal-backdrop" data-action="close-modal"></div>' +
+      '<div class="modal-card modal-sheet" role="dialog" aria-modal="true" aria-label="역할 안내">' +
+      '<div class="modal-head"><h2 class="modal-title">4가지 역할 한눈에</h2><button type="button" class="icon-close" data-action="close-modal" aria-label="닫기">✕</button></div>' +
+      '<div class="role-guide">' + rows + '</div>' +
+      '<div class="guide-box"><strong>🔒 옆 동네 잠금</strong><span>Lv.2(60 XP) 달성 또는 친구 초대로 열려요. 잠긴 동네 스팟은 <b>구경 OK · 활동 잠금</b>.</span></div>' +
+      '<div class="guide-box"><strong>🔥 친구 초대 부스터</strong><span>친구가 내 코드로 첫 직찍 1장을 완료하면 24시간 포인트 2배 + 친구 동네 1곳 오픈!</span></div>' +
+      '<button type="button" class="btn btn-primary block" data-action="close-modal">확인</button>' +
+      '</div>';
+  }
+
+  /* ================= actions ================= */
+  function setStarter(zone) {
+    if (!ZONES[zone]) return;
+    if (S.starter === zone && S.unlocked.length === 1 && S.unlocked[0] === zone) return;
+    S.starter = zone;
+    S.unlocked = [zone];
+    save();
+    renderAll();
+    toast('🏠 출발 동네를 ' + ZONES[zone].name + '으로 바꿨어요. 나머지 동네는 잠겼어요!');
+  }
+
+  function actionConcede(id) {
+    const sp = findSpot(id);
+    if (!sp || sp.role !== 'prophet' || sp.state !== 'waiting') return;
+    if (S.unlocked.indexOf(sp.zone) === -1) return;
+    const need = sp.need || 2;
+    sp.agree = Math.min(need, (sp.agree || 0) + 1);
+    if (sp.agree >= need && isWaitReady(sp)) {
+      sp.state = 'open';
+      toast('🔥 퀘스트 오픈! 이제 콜럼버스가 첫 직찍을 올릴 수 있어요');
+      vibrate(30);
+    } else if (sp.agree >= need) {
+      toast('👍 공감 2/2! 30분 대기가 끝나면 퀘스트가 열려요');
+    } else {
+      toast('👍 공감 ' + sp.agree + '/' + need + ' — 이웃 공감이 ' + (need - sp.agree) + '개 더 필요해요');
+    }
+    save();
+    renderAll();
+  }
+
+  function actionSkipWait(id) {
+    const sp = findSpot(id);
+    if (!sp || sp.role !== 'prophet' || sp.state !== 'waiting') return;
+    if (S.unlocked.indexOf(sp.zone) === -1) return;
+    sp.waitReady = true; sp.waitUntil = 0;
+    if ((sp.agree || 0) >= (sp.need || 2)) {
+      sp.state = 'open';
+      toast('🔥 퀘스트 오픈! 30분 대기 건너뛰기 완료 — 콜럼버스 도전 가능');
+      vibrate(30);
+    } else {
+      toast('⏱ 30분 대기 건너뛰기 완료 — 공감 2개가 모이면 열려요');
+    }
+    save();
+    renderAll();
+  }
+
+  function actionLikeReceive(id) {
+    const sp = findSpot(id);
+    if (!sp || !sp.myRole || sp.myRole === 'prophet') return;
+    if (S.unlocked.indexOf(sp.zone) === -1) return;
+    sp.likes = (sp.likes || 0) + 1;
+    const res = addXP(2);
+    renderAll();
+    vibrate(20);
+    toast('👍 좋아요 ' + sp.likes + '개째! +' + res.gain + ' XP' + (res.boosted ? ' (2배!)' : ''));
+    handleLevelUp(res);
+  }
+
+  function actionLikeGive(id) {
+    const sp = findSpot(id);
+    if (!sp || S.unlocked.indexOf(sp.zone) === -1) return;
+    sp.likes = (sp.likes || 0) + 1;
+    save();
+    renderAll();
+    toast('👍 좋아요 +1 · 『' + sp.title + '』 좋아요 ' + sp.likes);
+  }
+
+  function unlockZone(zone, viaInvite) {
+    if (!ZONES[zone]) return;
+    if (S.unlocked.indexOf(zone) === -1) S.unlocked.push(zone);
+    ui.sheetSpot = null;
+    save();
+    closeModal();
+    resetMapView();
+    switchTab('map');
+    renderAll();
+    renderSheet();
+    if (viaInvite) toast('🌫️ 안개가 걷혔어요 — ' + ZONES[zone].name + ' 오픈!');
+    vibrate(40);
+    showStamp({ role: 'columbus', title: '🌫️ 안개 걷힘!', sub: ZONES[zone].name + ' 오픈 — 이제 활동할 수 있어요' });
+  }
+
+  function simulateInvite() {
+    S.boosterUntil = Date.now() + 24 * 3600 * 1000;
+    S.invited = true;
+    save();
+    ui.inviteStep = 2;
+    renderModal();
+    renderAll();
+    toast('🔥 24시간 포인트 2배 부스터가 켜졌어요!');
+    vibrate(30);
+  }
+
+  function narouterGo(id) {
+    switchTab('map');
+    openSheet(id);
+  }
+
+  function doReset() {
+    clearStorage();
+    ui.sheetSpot = null; ui.modal = null; ui.questFilter = 'mine'; ui.narouterSelected = null; ui.inviteStep = 1;
+    resetForm();
+    closeModal();
+    closeSheet();
+    loadState();
+    renderAll();
+    toast('🧪 처음 상태로 초기화했어요!');
+  }
+
+  /* photo modal helpers */
+  function openProphecyModal() {
+    resetForm();
+    openModal({ type: 'prophecy', zone: S.starter, error: '' });
+  }
+  function openCameraModal(kind, spotId) {
+    const sp = spotId ? findSpot(spotId) : null;
+    resetForm();
+    openModal({ type: 'camera', kind: kind, spotId: spotId || null, zone: (sp && S.unlocked.indexOf(sp.zone) !== -1) ? sp.zone : S.starter, photoKey: null, photoData: null, error: '' });
+  }
+  function pickSample(key) {
+    if (!ui.modal || ui.modal.type !== 'camera') return;
+    ui.modal.photoKey = key; ui.modal.photoData = null; ui.modal.error = '';
+    renderModal();
+  }
+  function pickZone(zone) {
+    if (!ui.modal) return;
+    if (ui.modal.type === 'camera' || ui.modal.type === 'prophecy') {
+      if (S.unlocked.indexOf(zone) === -1) return;
+      ui.modal.zone = zone;
+      renderModal();
+    }
+  }
+  function handleCameraFile(file) {
+    if (!file || !ui.modal || ui.modal.type !== 'camera') return;
+    const reader = new FileReader();
+    reader.onload = function () {
+      const img = new Image();
+      img.onload = function () {
+        try {
+          const max = 640;
+          const scale = Math.min(1, max / Math.max(img.width, img.height));
+          const c = document.createElement('canvas');
+          c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          const data = c.toDataURL('image/jpeg', 0.72);
+          if (ui.modal && ui.modal.type === 'camera') {
+            ui.modal.photoData = data; ui.modal.photoKey = null; ui.modal.error = '';
+            renderModal();
+          }
+        } catch (e) {
+          if (ui.modal) { ui.modal.error = '사진을 변환하지 못했어요. 다른 사진으로 다시 시도해 주세요.'; renderModal(); }
+        }
+      };
+      img.onerror = function () {
+        if (ui.modal) { ui.modal.error = '사진을 읽지 못했어요. 다른 사진으로 다시 시도해 주세요.'; renderModal(); }
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function makeNewSpot(zone, role, title, memo) {
+    const pos = pickSlot(zone);
+    return {
+      id: 'u' + Date.now().toString(36) + Math.floor(Math.random() * 900 + 100),
+      zone: zone, role: role, title: title.slice(0, 30), short: shortTitle(title),
+      memo: (memo || '').slice(0, 100), likes: 0, x: pos.x, y: pos.y, lab: pos.lab, createdAt: Date.now()
+    };
+  }
+
+  function confirmProphecy() {
+    if (!ui.modal || ui.modal.type !== 'prophecy') return;
+    const title = ui.form.title.trim();
+    if (!title) { ui.modal.error = '장소 이름을 적어 주세요. (예: 덕계천 다리 위 노을)'; renderModal(); return; }
+    const zone = (ui.modal.zone && S.unlocked.indexOf(ui.modal.zone) !== -1) ? ui.modal.zone : S.starter;
+    const sp = makeNewSpot(zone, 'prophet', title, ui.form.memo.trim());
+    sp.state = 'waiting'; sp.agree = 0; sp.need = 2; sp.waitReady = false; sp.waitUntil = Date.now() + 30 * 60 * 1000;
+    sp.author = '정석 님'; sp.photo = 'pending'; sp.myRole = 'prophet';
+    S.spots.push(sp);
+    S.badges.prophet = true;
+    const res = addXP(10);
+    closeModal();
+    resetForm();
+    renderAll();
+    openSheet(sp.id);
+    vibrate(40);
+    showStamp({ role: 'prophet', title: '예언 투척!', xp: res });
+    handleLevelUp(res);
+  }
+
+  function confirmPhoto() {
+    if (!ui.modal || ui.modal.type !== 'camera') return;
+    const m = ui.modal;
+    const chosenZone = (m.zone && S.unlocked.indexOf(m.zone) !== -1) ? m.zone : S.starter;
+    if (m.kind === 'pioneer') {
+      if (!ui.form.title.trim()) { m.error = '스팟 이름을 적어 주세요. (예: 덕계 골목 붉은 벽돌 담)'; renderModal(); return; }
+    }
+    if (!m.photoData && !m.photoKey) { m.error = '사진을 먼저 직찍하거나 테스트 샘플을 골라 주세요.'; renderModal(); return; }
+    const sp = m.spotId ? findSpot(m.spotId) : null;
+    if ((m.kind === 'columbus' || m.kind === 'challenge') && !sp) { closeModal(); return; }
+
+    function applyPhoto(target) {
+      if (m.photoData) target.photoData = m.photoData;
+      else target.photoData = null;
+      target.photo = m.photoData ? (target.photo || 'pending') : m.photoKey;
+    }
+
+    if (m.kind === 'columbus') {
+      sp.role = 'columbus'; sp.state = 'claimed'; sp.original = '정석 님'; sp.lord = '정석 님'; sp.myRole = 'columbus';
+      sp.likes = 0; sp.claimedAt = Date.now();
+      applyPhoto(sp);
+      S.badges.columbus = true;
+      closeModal(); resetForm();
+      const res = addXP(50);
+      renderAll();
+      vibrate(40);
+      showStamp({ role: 'columbus', title: '최초 콜럼버스!', xp: res });
+      handleLevelUp(res);
+      return;
+    }
+    if (m.kind === 'pioneer') {
+      const newSp = makeNewSpot(chosenZone, 'pioneer', ui.form.title.trim(), ui.form.memo.trim());
+      newSp.state = 'active'; newSp.original = '정석 님'; newSp.lord = '정석 님'; newSp.myRole = 'pioneer';
+      applyPhoto(newSp);
+      S.spots.push(newSp);
+      S.badges.pioneer = true;
+      closeModal(); resetForm();
+      const res = addXP(30);
+      renderAll();
+      openSheet(newSp.id);
+      vibrate(40);
+      showStamp({ role: 'pioneer', title: '개척 완료!', xp: res });
+      handleLevelUp(res);
+      return;
+    }
+    if (m.kind === 'challenge') {
+      sp.lord = '정석 님'; sp.myRole = 'lord'; sp.likes = (sp.likes || 0) + 1; sp.challengedAt = Date.now();
+      applyPhoto(sp);
+      S.badges.lord = true;
+      save();
+      closeModal(); resetForm();
+      renderAll();
+      vibrate(40);
+      showStamp({ role: 'lord', title: '영주 등극!', sub: '좋아요 ' + sp.likes + ' · 30일 1위' });
+      return;
+    }
+  }
+
+  /* ================= stamp / toast ================= */
+  let stampTimer = null, stampHide = null;
+  function showStamp(o) {
+    const root = $('#stampRoot');
+    clearTimeout(stampTimer); clearTimeout(stampHide);
+    let xpHtml = '';
+    if (o.xp) xpHtml = '<div class="stamp-xp">+' + o.xp.gain + ' XP' + (o.xp.boosted ? ' <span>2배!</span>' : '') + '</div>';
+    root.innerHTML = '<div class="stamp-card role-' + (o.role || 'pioneer') + '">' +
+      '<div class="stamp-role">' + o.title + '</div>' + xpHtml +
+      (o.sub ? '<div class="stamp-sub">' + o.sub + '</div>' : '') + '</div>';
+    root.classList.remove('out');
+    root.classList.add('show');
+    stampTimer = setTimeout(function () {
+      root.classList.add('out');
+      stampHide = setTimeout(function () { root.classList.remove('show', 'out'); root.innerHTML = ''; }, 280);
+    }, 1000);
+  }
+
+  let toastTimer = null;
+  function toast(msg, ms) {
+    const el = $('#toastRoot');
+    el.innerHTML = '<div class="toast">' + msg + '</div>';
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, ms || 2300);
+  }
+
+  /* ================= map zoom / pan ================= */
+  const view = { z: 1, tx: 0, ty: 0 };
+  function applyView(instant) {
+    const w = $('#mapWorld');
+    w.style.transition = instant ? 'none' : '';
+    w.style.transform = 'translate(' + view.tx + 'px,' + view.ty + 'px) scale(' + view.z + ')';
+  }
+  function zoomMap(factor) {
+    view.z = Math.max(1, Math.min(2, view.z * factor));
+    if (view.z === 1) { view.tx = 0; view.ty = 0; }
+    applyView(false);
+  }
+  function resetMapView() { view.z = 1; view.tx = 0; view.ty = 0; applyView(false); }
+
+  let drag = null, suppressClick = false;
+  function bindMapGestures() {
+    const vp = $('#mapViewport');
+    vp.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, tx: view.tx, ty: view.ty, moved: false };
+    });
+    window.addEventListener('pointermove', function (e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (!drag.moved && Math.hypot(dx, dy) > 7) drag.moved = true;
+      if (drag.moved && view.z > 1) {
+        view.tx = drag.tx + dx; view.ty = drag.ty + dy;
+        applyView(true);
+      }
+    });
+    window.addEventListener('pointerup', function (e) {
+      if (drag && e.pointerId === drag.id) {
+        if (drag.moved) { suppressClick = true; setTimeout(function () { suppressClick = false; }, 60); }
+        drag = null;
+      }
+    });
+    window.addEventListener('pointercancel', function () { drag = null; });
+    vp.addEventListener('click', function (e) {
+      if (suppressClick) { e.stopPropagation(); e.preventDefault(); suppressClick = false; }
+    }, true);
+  }
+
+  /* ================= tabs & global render ================= */
+  function updateTabbar() {
+    $$('.tabbar .tab-btn').forEach(function (b) { b.classList.toggle('is-active', b.dataset.tab === ui.tab); });
+    ZONE_ORDER.forEach(function () {});
+    $$('.tab-panel').forEach(function (p) { p.classList.toggle('is-active', p.id === 'tab-' + ui.tab); });
+  }
+  function switchTab(tab) {
+    if (!tab) return;
+    ui.tab = tab;
+    updateTabbar();
+    try { window.scrollTo({ top: 0, behavior: 'auto' }); } catch (e) { window.scrollTo(0, 0); }
+  }
+
+  function renderAll() {
+    renderHeader();
+    renderStarterBar();
+    renderMap();
+    renderQuests();
+    renderRecord();
+    renderNarouter();
+    if (ui.sheetSpot) renderSheet();
+  }
+
+  /* ================= events ================= */
+  document.addEventListener('click', function (e) {
+    const el = e.target.closest ? e.target.closest('[data-action]') : null;
+    if (!el) return;
+    const a = el.dataset.action;
+    const id = el.dataset.id;
+    switch (a) {
+      case 'tab': switchTab(el.dataset.tab); break;
+      case 'set-starter': setStarter(el.dataset.zone); break;
+      case 'open-spot': openSheet(id); break;
+      case 'close-sheet': closeSheet(); break;
+      case 'quest-filter': ui.questFilter = el.dataset.filter; renderQuests(); break;
+      case 'zoom-in': zoomMap(1.25); break;
+      case 'zoom-out': zoomMap(0.8); break;
+      case 'map-reset': resetMapView(); break;
+      case 'open-prophecy': openProphecyModal(); break;
+      case 'open-pioneer': openCameraModal('pioneer', null); break;
+      case 'open-columbus': openCameraModal('columbus', id); break;
+      case 'open-challenge': openCameraModal('challenge', id); break;
+      case 'concede': actionConcede(id); break;
+      case 'skip-wait': actionSkipWait(id); break;
+      case 'like-receive': actionLikeReceive(id); break;
+      case 'like-give': actionLikeGive(id); break;
+      case 'pick-sample': pickSample(el.dataset.key); break;
+      case 'pick-zone': pickZone(el.dataset.zone); break;
+      case 'confirm-photo': confirmPhoto(); break;
+      case 'confirm-prophecy': confirmProphecy(); break;
+      case 'close-modal': closeModal(); break;
+      case 'open-invite': openModal({ type: 'invite' }); break;
+      case 'simulate-invite': simulateInvite(); break;
+      case 'invite-unlock': unlockZone(el.dataset.zone, true); break;
+      case 'unlock-zone': unlockZone(el.dataset.zone, false); break;
+      case 'open-roles': openModal({ type: 'roles' }); break;
+      case 'booster-open': switchTab('record'); break;
+      case 'narouter-cut':
+        ui.narouterSelected = (ui.narouterSelected === id ? null : id);
+        renderNarouter();
+        if (ui.narouterSelected) {
+          const ca = document.getElementById('cutAction');
+          if (ca && ca.scrollIntoView) { try { ca.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { ca.scrollIntoView(false); } }
+        }
+        break;
+      case 'narouter-go': narouterGo(id); break;
+      case 'reset-request': openModal({ type: 'reset' }); break;
+      case 'reset-confirm': doReset(); break;
+    }
+  });
+
+  const modalRoot = $('#modalRoot');
+  modalRoot.addEventListener('input', function (e) {
+    const tg = e.target;
+    if (!tg) return;
+    if (tg.id === 'fTitle') {
+      ui.form.title = tg.value;
+      if (ui.modal && ui.modal.error) { ui.modal.error = ''; const err = $('.form-err', modalRoot); if (err) err.remove(); }
+    }
+    if (tg.id === 'fMemo') ui.form.memo = tg.value;
+  });
+  modalRoot.addEventListener('change', function (e) {
+    const tg = e.target;
+    if (tg && tg.id === 'cameraInput' && tg.files && tg.files[0]) handleCameraFile(tg.files[0]);
+  });
+
+  /* ================= ticking ================= */
+  function tick() {
+    const rem = boosterRemain();
+    const pill = $('#boosterPill');
+    if (rem > 0) { pill.hidden = false; pill.textContent = '🔥 2배 ' + fmtHMS(rem); }
+    else if (!pill.hidden) pill.hidden = true;
+
+    $$('[data-countdown="booster"]').forEach(function (el) { el.textContent = fmtHMS(rem); });
+
+    let changed = false;
+    for (const sp of S.spots) {
+      if (sp.role === 'prophet' && sp.state === 'waiting' && !sp.waitReady && sp.waitUntil) {
+        if (Date.now() >= sp.waitUntil) {
+          sp.waitReady = true;
+          changed = true;
+          if ((sp.agree || 0) >= (sp.need || 2)) { sp.state = 'open'; toast('🔥 퀘스트 오픈! 콜럼버스 도전 가능'); }
+        }
+      }
+    }
+    if (changed) { save(); renderAll(); }
+    else {
+      $$('[data-countdown="wait"]').forEach(function (el) {
+        const sp = findSpot(el.dataset.id);
+        if (sp) el.textContent = fmtHMS(waitRemain(sp));
+      });
+    }
+
+    const active = rem > 0;
+    if (lastBoosterActive && !active) toast('🔥 24시간 2배 부스터가 끝났어요. 다음엔 친구를 초대해 보세요!');
+    lastBoosterActive = active;
+  }
+
+  /* ================= boot ================= */
+  loadState();
+  bindMapGestures();
+  renderAll();
+  updateTabbar();
+  setInterval(tick, 1000);
+})();
+</script>
+</body>
+</html>
