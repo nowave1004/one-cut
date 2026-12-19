@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1F2A44">
-<title>동네 한 컷 · 베타 프로토</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%97%BA%EF%B8%8F%3C/text%3E%3C/svg%3E">
+<title>동네 한 컷 · 베타 프로토 (실제 지도)</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 <style>
   :root {
     --bg: #F7F5F0;
@@ -166,7 +168,48 @@
   .start-chip.is-locked { color: var(--muted); }
 
   .map-card { background: var(--card); border-radius: var(--radius); overflow: hidden; }
-  .map { position: relative; width: 100%; aspect-ratio: 400 / 440; background: #EFECE4; touch-action: none; overflow: hidden; }
+  .map { position: relative; width: 100%; aspect-ratio: 400 / 440; background: #E9E6DE; overflow: hidden; z-index: 0; isolation: isolate; }
+  #leafletMap { position: absolute; inset: 0; width: 100%; height: 100%; background: #E9E6DE; font-family: inherit; }
+  .leaflet-container { font-family: inherit; font-size: 12px; outline: none; }
+  .leaflet-container.leaflet-touch-drag { touch-action: none; }
+  .leaflet-control-attribution { font-size: 9px !important; line-height: 1.35 !important; background: rgba(255, 255, 255, .86) !important; color: #4B5563 !important; padding: 1px 6px !important; border-radius: 8px 0 0 0; white-space: nowrap; }
+  .leaflet-control-attribution a { color: #1E7A6D !important; text-decoration: none; }
+  .map-fallback { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 24px; text-align: center; color: var(--muted); font-size: 13px; font-weight: 700; line-height: 1.5; }
+  .map-fallback[hidden] { display: none; }
+  .tile-note { position: absolute; left: 8px; right: 8px; top: 8px; z-index: 730; background: rgba(253, 241, 227, .97); color: var(--amber-deep); border: 1px solid rgba(217, 130, 43, .5); border-radius: 12px; padding: 7px 10px; font-size: 11.5px; font-weight: 800; text-align: center; line-height: 1.4; box-shadow: 0 2px 8px rgba(31, 42, 68, .14); }
+  .tile-note[hidden] { display: none; }
+  .pick-bar { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 750; display: flex; align-items: center; gap: 8px; background: rgba(31, 42, 68, .95); color: #fff; border-radius: 14px; padding: 8px 8px 8px 12px; box-shadow: 0 8px 22px rgba(15, 22, 42, .32); font-size: 12.5px; font-weight: 800; line-height: 1.4; }
+  .pick-bar[hidden] { display: none; }
+  .pick-bar span { flex: 1; min-width: 0; }
+  .pick-bar button { flex: none; min-height: 38px; padding: 0 13px; border-radius: 10px; background: rgba(255, 255, 255, .18); color: #fff; font-weight: 800; font-size: 12.5px; }
+  .map.is-picking, .map.is-picking #leafletMap { cursor: crosshair; }
+  .map.is-picking .leaflet-grab { cursor: crosshair; }
+
+  /* Leaflet zone polygons */
+  path.zone-poly { stroke-width: 2; stroke-dasharray: 6 6; stroke-linejoin: round; transition: fill-opacity .7s ease, fill .7s ease, stroke .7s ease, stroke-opacity .7s ease; pointer-events: none; }
+  .map:not(.locked-deokgye) path.zone-deokgye,
+  .map:not(.locked-pyeongsan) path.zone-pyeongsan,
+  .map:not(.locked-seochang) path.zone-seochang { fill: #2E9E8E; fill-opacity: .13; stroke: #1E7A6D; stroke-opacity: .62; }
+  .map.locked-deokgye path.zone-deokgye,
+  .map.locked-pyeongsan path.zone-pyeongsan,
+  .map.locked-seochang path.zone-seochang { fill: #7E90A6; fill-opacity: .38; stroke: #6B7C93; stroke-opacity: .92; }
+
+  .zone-label-mk { background: none !important; border: 0 !important; pointer-events: none !important; }
+  .zone-tag2 { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); display: inline-flex; flex-direction: row; align-items: center; gap: 3px; white-space: nowrap; pointer-events: none; background: rgba(247, 245, 240, .86); border-radius: 999px; padding: 1px 7px 1px 6px; box-shadow: 0 1px 5px rgba(31, 42, 68, .2); }
+  .zone-tag2.is-open { background: rgba(230, 244, 241, .95); }
+  .zone-tag2 .zone-name { font-size: 11px; font-weight: 800; letter-spacing: -0.02em; color: var(--navy); text-shadow: none; }
+  .zone-tag2.is-open .zone-name { color: var(--teal-deep); }
+  .zone-tag2 .zone-lock { opacity: 1; transform: none; font-size: 9.5px; padding: 0 5px; }
+
+  /* Leaflet pin markers */
+  .dhk-mk { background: none !important; border: 0 !important; overflow: visible !important; }
+  .pin.dhk-pin { position: relative; width: 44px; height: 44px; left: auto; top: auto; transform: none; }
+  .pin.dhk-pin:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; border-radius: 50%; }
+  .pin.dhk-pin .pin-dot { width: 26px; height: 26px; font-size: 14px; border-width: 2px; }
+  .pin.dhk-pin .pin-label { top: 27px; font-size: 9.5px; padding: 0 4px; line-height: 1.55; }
+  .pin.dhk-pin[data-lab="top"] .pin-label { top: auto; bottom: 27px; }
+  .pin.dhk-pin .pin-mine { top: 5px; right: 5px; width: 13px; height: 13px; font-size: 7px; }
+  .pin.dhk-pin .pin-lock { left: 4px; top: 4px; font-size: 9px; }
   .map-viewport { position: absolute; inset: 0; overflow: hidden; }
   .map-world { position: absolute; inset: 0; transform-origin: 50% 50%; transition: transform .18s ease-out; }
   .map-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
@@ -234,7 +277,8 @@
     50% { box-shadow: 0 0 0 8px rgba(217, 130, 43, 0), 0 3px 9px rgba(31, 42, 68, .28); }
   }
 
-  .map-controls { position: absolute; top: 10px; right: 10px; display: flex; flex-direction: column; gap: 6px; z-index: 5; }
+  .map-controls { position: absolute; right: 10px; top: 50%; left: auto; bottom: auto; transform: translateY(-50%); display: flex; flex-direction: column; gap: 6px; z-index: 720; }
+  .map.is-picking .map-controls { display: none; }
   .map-controls button {
     width: 44px; height: 44px; border-radius: 13px; background: rgba(255, 255, 255, .95);
     color: var(--navy); font-size: 19px; font-weight: 800;
@@ -511,6 +555,8 @@
   .zone-picker { display: flex; gap: 8px; }
   .zone-pick { flex: 1; min-height: 44px; border-radius: 12px; background: var(--soft); color: var(--navy); font-weight: 800; font-size: 13.5px; }
   .zone-pick.is-sel { background: var(--navy); color: #fff; }
+  .picked-box { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 6px; background: var(--mint); color: var(--teal-deep); border-radius: 12px; padding: 9px 12px; font-size: 12.5px; font-weight: 800; margin-bottom: 4px; line-height: 1.4; }
+  .picked-box span { font-size: 11.5px; color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }
 
   /* invite / lvup / guide */
   .invite-code { background: var(--mint); border-radius: 14px; padding: 11px 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -617,88 +663,10 @@
 
       <div class="map-card">
         <div class="map" id="map">
-          <div class="map-viewport" id="mapViewport">
-            <div class="map-world" id="mapWorld">
-              <svg class="map-svg" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-                <defs>
-                  <linearGradient id="landGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0" stop-color="#F2EFE7"/><stop offset="1" stop-color="#E8E3D8"/>
-                  </linearGradient>
-                  <pattern id="gridDots" width="24" height="24" patternUnits="userSpaceOnUse">
-                    <circle cx="2" cy="2" r="1" fill="#1F2A44" opacity=".07"/>
-                  </pattern>
-                  <filter id="fogBlur" x="-30%" y="-30%" width="160%" height="160%">
-                    <feGaussianBlur stdDeviation="7"/>
-                  </filter>
-                </defs>
-                <rect width="400" height="440" fill="url(#landGrad)"/>
-                <rect width="400" height="440" fill="url(#gridDots)"/>
-
-                <!-- 회야강 / 덕계천 -->
-                <path d="M 410 0 C 392 60 402 130 392 210 S 386 340 408 440" fill="none" stroke="#C5DCEA" stroke-width="16" stroke-linecap="round"/>
-                <path d="M 152 262 C 176 296 200 318 196 362 S 182 420 206 446" fill="none" stroke="#C5DCEA" stroke-width="7" stroke-linecap="round"/>
-
-                <!-- 공원 -->
-                <ellipse cx="218" cy="406" rx="24" ry="15" fill="#D9EFE6"/>
-                <ellipse cx="52" cy="170" rx="26" ry="20" fill="#D9EFE6"/>
-                <ellipse cx="312" cy="118" rx="20" ry="14" fill="#D9EFE6"/>
-
-                <!-- 골목길 -->
-                <g fill="none" stroke="#FFFFFF" stroke-width="2.2" opacity=".8" stroke-linecap="round">
-                  <path d="M 20 220 L 190 250"/>
-                  <path d="M 230 60 L 380 120"/>
-                  <path d="M 100 330 L 280 300"/>
-                  <path d="M 260 180 L 290 300"/>
-                  <path d="M 60 260 L 120 380"/>
-                </g>
-
-                <!-- 주요 도로 -->
-                <g fill="none" stroke="#D7D2C6" stroke-width="9" stroke-linecap="round">
-                  <path d="M 38 0 C 70 90 112 150 124 220 S 128 330 150 440"/>
-                  <path d="M 0 322 C 100 300 210 302 400 334"/>
-                  <path d="M 240 0 C 262 60 300 100 320 170 S 328 262 362 334"/>
-                </g>
-                <g fill="none" stroke="#FFFFFF" stroke-width="5.5" stroke-linecap="round">
-                  <path d="M 38 0 C 70 90 112 150 124 220 S 128 330 150 440"/>
-                  <path d="M 0 322 C 100 300 210 302 400 334"/>
-                  <path d="M 240 0 C 262 60 300 100 320 170 S 328 262 362 334"/>
-                </g>
-
-                <!-- 3개 동 구역 -->
-                <path class="zone-zone zone-deokgye" d="M 78 304 C 92 272 132 258 168 268 C 198 252 244 254 266 278 C 298 284 310 312 302 344 C 314 378 298 416 260 422 C 224 438 176 438 144 426 C 106 430 78 404 80 372 C 64 348 64 322 78 304 Z"/>
-                <path class="zone-zone zone-pyeongsan" d="M 30 118 C 34 76 78 50 122 62 C 158 48 196 72 198 112 C 206 140 196 170 198 200 C 200 236 186 268 150 276 C 116 288 82 276 68 252 C 38 244 20 212 28 182 C 16 158 20 136 30 118 Z"/>
-                <path class="zone-zone zone-seochang" d="M 232 78 C 244 46 282 28 318 42 C 356 32 388 58 390 96 C 398 130 390 164 384 198 C 394 232 380 270 346 280 C 312 296 276 286 256 266 C 226 266 210 240 216 210 C 202 184 206 154 218 134 C 208 112 216 92 232 78 Z"/>
-
-                <!-- 안개 (잠긴 동네 위) -->
-                <g class="fog fog-deokgye">
-                  <path class="fog-base" d="M 78 304 C 92 272 132 258 168 268 C 198 252 244 254 266 278 C 298 284 310 312 302 344 C 314 378 298 416 260 422 C 224 438 176 438 144 426 C 106 430 78 404 80 372 C 64 348 64 322 78 304 Z"/>
-                  <g filter="url(#fogBlur)" fill="#FFFFFF" opacity=".6">
-                    <ellipse cx="130" cy="330" rx="58" ry="22"/>
-                    <ellipse cx="235" cy="388" rx="64" ry="24"/>
-                    <ellipse cx="205" cy="308" rx="42" ry="16"/>
-                  </g>
-                </g>
-                <g class="fog fog-pyeongsan">
-                  <path class="fog-base" d="M 30 118 C 34 76 78 50 122 62 C 158 48 196 72 198 112 C 206 140 196 170 198 200 C 200 236 186 268 150 276 C 116 288 82 276 68 252 C 38 244 20 212 28 182 C 16 158 20 136 30 118 Z"/>
-                  <g filter="url(#fogBlur)" fill="#FFFFFF" opacity=".6">
-                    <ellipse cx="90" cy="130" rx="54" ry="22"/>
-                    <ellipse cx="135" cy="215" rx="60" ry="24"/>
-                    <ellipse cx="70" cy="230" rx="36" ry="15"/>
-                  </g>
-                </g>
-                <g class="fog fog-seochang">
-                  <path class="fog-base" d="M 232 78 C 244 46 282 28 318 42 C 356 32 388 58 390 96 C 398 130 390 164 384 198 C 394 232 380 270 346 280 C 312 296 276 286 256 266 C 226 266 210 240 216 210 C 202 184 206 154 218 134 C 208 112 216 92 232 78 Z"/>
-                  <g filter="url(#fogBlur)" fill="#FFFFFF" opacity=".6">
-                    <ellipse cx="300" cy="100" rx="58" ry="22"/>
-                    <ellipse cx="320" cy="205" rx="56" ry="24"/>
-                    <ellipse cx="262" cy="245" rx="38" ry="16"/>
-                  </g>
-                </g>
-              </svg>
-              <div class="pin-layer" id="pinLayer"></div>
-              <div class="zone-layer" id="zoneLayer"></div>
-            </div>
-          </div>
+          <div id="leafletMap" role="application" aria-label="양산 덕계동·평산동·서창동 실제 지도"></div>
+          <div class="map-fallback" id="mapFallback" hidden>🗺️ 지도를 불러오지 못했어요.<br>인터넷 연결을 확인하고 새로고침해 주세요.</div>
+          <div class="tile-note" id="tileNote" hidden>⚠️ 지도 타일을 불러오지 못했어요. 잠시 후 새로고침해 주세요.</div>
+          <div class="pick-bar" id="pickBar" hidden><span>📍 지도 위에 예언 깃발을 꽂을 곳을 탭하세요</span><button type="button" data-action="cancel-pick">취소</button></div>
           <div class="map-controls">
             <button type="button" data-action="zoom-in" aria-label="지도 확대">＋</button>
             <button type="button" data-action="zoom-out" aria-label="지도 축소">－</button>
@@ -720,7 +688,7 @@
         <button type="button" class="btn btn-amber" data-action="open-prophecy">🔮 + 예언 깃발</button>
         <button type="button" class="btn btn-primary" data-action="open-pioneer">📷 개척 직찍</button>
       </div>
-      <p class="map-hint">💡 핀을 탭하면 사진과 이야기를 볼 수 있어요. 잠긴 동네 핀도 <b>구경 OK · 활동만 잠금</b>.</p>
+      <p class="map-hint">💡 실제 양산 지도예요. 핀을 탭하면 사진과 이야기를 보고, 지도는 손가락으로 끌거나 두 손가락으로 확대할 수 있어요. 잠긴 동네 핀도 <b>구경 OK · 활동만 잠금</b>.</p>
     </section>
 
     <section id="tab-quest" class="tab-panel" aria-label="퀘스트"><div id="questBody"></div></section>
@@ -741,9 +709,34 @@
 <div id="stampRoot" aria-hidden="true"></div>
 <div id="toastRoot" role="status" aria-live="polite"></div>
 
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+  if (!window.L) {
+    document.write('<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""><\/script>');
+  }
+</script>
 <script>
 (function () {
   'use strict';
+
+  /* Leaflet CSS fallback (unpkg 실패 시 jsDelivr) */
+  (function () {
+    var ok = false;
+    try {
+      for (var i = 0; i < document.styleSheets.length; i++) {
+        var h = document.styleSheets[i].href || '';
+        if (h.indexOf('leaflet') !== -1) ok = true;
+      }
+    } catch (e) {}
+    if (!ok) {
+      var l = document.createElement('link');
+      l.rel = 'stylesheet';
+      l.href = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css';
+      l.integrity = 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=';
+      l.crossOrigin = '';
+      document.head.appendChild(l);
+    }
+  })();
 
   /* ================= helpers ================= */
   const $ = (sel, root) => (root || document).querySelector(sel);
@@ -763,13 +756,31 @@
   }
 
   /* ================= data ================= */
+  /* 실제 양산시 덕계동·평산동·서창동 좌표 (Kakao/Google 지도 geocode 기준, 동네 경계는 개략 폴리곤) */
   const ZONES = {
-    deokgye: { name: '덕계동', short: '덕계', slots: [[106, 292, 'bot'], [294, 410, 'top']] },
-    pyeongsan: { name: '평산동', short: '평산', slots: [[120, 118, 'bot'], [172, 124, 'bot']] },
-    seochang: { name: '서창동', short: '서창', slots: [[224, 172, 'bot'], [316, 262, 'top'], [316, 96, 'bot'], [218, 104, 'bot']] }
+    deokgye: {
+      name: '덕계동', short: '덕계',
+      center: [35.3736, 129.1575],
+      labelAt: [35.3720, 129.1452],
+      poly: [[35.3782,129.1530],[35.3782,129.1610],[35.3770,129.1675],[35.3728,129.1685],[35.3688,129.1615],[35.3688,129.1525],[35.3720,129.1470],[35.3772,129.1480]],
+      slots: [ { lat: 35.3768, lng: 129.1512, lab: 'bot' }, { lat: 35.3770, lng: 129.1655, lab: 'top' }, { lat: 35.3722, lng: 129.1630, lab: 'bot' } ]
+    },
+    pyeongsan: {
+      name: '평산동', short: '평산',
+      center: [35.3835, 129.1500],
+      labelAt: [35.3898, 129.1398],
+      poly: [[35.3888,129.1430],[35.3895,129.1520],[35.3875,129.1575],[35.3820,129.1585],[35.3778,129.1575],[35.3778,129.1440],[35.3800,129.1385],[35.3860,129.1382]],
+      slots: [ { lat: 35.3808, lng: 129.1438, lab: 'bot' }, { lat: 35.3868, lng: 129.1478, lab: 'top' }, { lat: 35.3805, lng: 129.1525, lab: 'bot' } ]
+    },
+    seochang: {
+      name: '서창동', short: '서창',
+      center: [35.4163, 129.1730],
+      labelAt: [35.4208, 129.1572],
+      poly: [[35.4215,129.1665],[35.4220,129.1750],[35.4195,129.1800],[35.4135,129.1795],[35.4105,129.1740],[35.4110,129.1675],[35.4155,129.1655],[35.4200,129.1650]],
+      slots: [ { lat: 35.4203, lng: 129.1672, lab: 'top' }, { lat: 35.4122, lng: 129.1768, lab: 'bot' }, { lat: 35.4168, lng: 129.1682, lab: 'bot' } ]
+    }
   };
   const ZONE_ORDER = ['deokgye', 'pyeongsan', 'seochang'];
-  const ZONE_TAG = { deokgye: { x: 45, y: 60 }, pyeongsan: { x: 28, y: 17 }, seochang: { x: 63, y: 13.5 } };
 
   const ROLES = {
     prophet: { name: '예언자', emoji: '🔮', rule: '핀 찍기 → 공감 2 + 30분', long: '집에서 핀만 찍어 두세요. 이웃 공감 2개 + 30분이 지나면 퀘스트가 열려요.' },
@@ -786,36 +797,39 @@
     { lv: 4, name: '전설', min: 300 }
   ];
 
+  /* 10개 시드 스팟 — 실제 좌표(공원·천·육교·도서관·사거리 등 landmark geocode 기준).
+     ※ '스마트도서관·고양이 쉼터·벽돌 계단·토끼·감나무·포장마차' 같은 이야기 스팟은
+        해당 동네 실제 좌표(위 경도) 위에 배치한 근사 위치다. */
   const BASE_SPOTS = [
     { id: 'd1', zone: 'deokgye', role: 'prophet', state: 'waiting', agree: 1, need: 2, waitReady: true, waitUntil: 0,
-      title: '외산공원 야경 벤치', short: '외산공원', author: '밤산책러', likes: 0, photo: 'bench', x: 205, y: 392,
+      title: '외산공원 야경 벤치', short: '외산공원', author: '밤산책러', likes: 0, photo: 'bench', lat: 35.37302, lng: 129.15934, lab: 'bot',
       memo: '밤 10시가 넘으면 가로등 불빛이 벤치에 딱 떨어져요. 산책하다 쉬어 가기 좋은 자리.' },
     { id: 'd2', zone: 'deokgye', role: 'prophet', state: 'open', agree: 2, need: 2, waitReady: true, waitUntil: 0,
-      title: '덕계천 징검다리 새벽 물안개', short: '징검다리', author: '새벽라이더', likes: 0, photo: 'mist', x: 164, y: 308,
+      title: '덕계천 징검다리 새벽 물안개', short: '징검다리', author: '새벽라이더', likes: 0, photo: 'mist', lat: 35.37761, lng: 129.15736, lab: 'top',
       memo: '해 뜨기 30분 전, 징검다리 위로 물안개가 피어올라요. 새벽 라이더들이 꼭 한 장 남기는 자리.' },
     { id: 'd3', zone: 'deokgye', role: 'pioneer', state: 'active', likes: 14, levelTag: 'Lv.2 핫스팟',
-      title: '덕계 육교 위 해질녘 노을', short: '육교', original: '산책러_덕계', lord: '산책러_덕계', photo: 'bridge', x: 250, y: 330,
+      title: '덕계 육교 위 해질녘 노을', short: '육교', original: '산책러_덕계', lord: '산책러_덕계', photo: 'bridge', lat: 35.37443, lng: 129.16401, lab: 'bot',
       memo: '오후 5시 40분쯤 육교 위에서 보면 서창 쪽 하늘이 통째로 주황빛으로 물들어요.' },
     { id: 'd4', zone: 'deokgye', role: 'lord', state: 'hall', hall: true, likes: 28, levelTag: '명예의 전당 Lv.3',
-      title: '양산도서관 스마트도서관 앞 야경', short: '도서관', original: '새벽라이더', lord: '새벽라이더', photo: 'library', x: 120, y: 370,
+      title: '양산도서관 스마트도서관 앞 야경', short: '도서관', original: '새벽라이더', lord: '새벽라이더', photo: 'library', lat: 35.36940, lng: 129.15280, lab: 'top',
       memo: '스마트도서관 불빛이 켜지면 작은 유리 부스가 야간 조명처럼 빛나요. 밤 산책 코스로 딱이에요.' },
     { id: 'p1', zone: 'pyeongsan', role: 'prophet', state: 'open', agree: 2, need: 2, waitReady: true, waitUntil: 0,
-      title: '평산 중앙공원 밤 벚꽃길', short: '벚꽃길', author: '평산달빛', likes: 0, photo: 'blossom', x: 70, y: 150,
+      title: '평산 중앙공원 밤 벚꽃길', short: '벚꽃길', author: '평산달빛', likes: 0, photo: 'blossom', lat: 35.38581, lng: 129.14189, lab: 'bot',
       memo: '밤에 가로등 아래 벚꽃길을 걸으면 꽃잎이 눈처럼 내려앉아요.' },
     { id: 'p2', zone: 'pyeongsan', role: 'pioneer', state: 'active', likes: 9,
-      title: '평산천 다리 밑 고양이 쉼터', short: '고양이', original: '고양이집사', lord: '고양이집사', photo: 'cat', x: 95, y: 235,
+      title: '평산천 다리 밑 고양이 쉼터', short: '고양이', original: '고양이집사', lord: '고양이집사', photo: 'cat', lat: 35.37990, lng: 129.14620, lab: 'bot',
       memo: '다리 밑 바람 안 드는 자리에 고양이들이 모여 있어요. 조용히 멀리서 한 컷.' },
     { id: 'p3', zone: 'pyeongsan', role: 'lord', state: 'hall', hall: true, likes: 21, levelTag: '명예의 전당 Lv.3',
-      title: '평산 골목 붉은 벽돌 계단', short: '벽돌계단', original: '계단수집가', lord: '계단수집가', photo: 'stairs', x: 160, y: 190,
+      title: '평산 골목 붉은 벽돌 계단', short: '벽돌계단', original: '계단수집가', lord: '계단수집가', photo: 'stairs', lat: 35.38390, lng: 129.14900, lab: 'top',
       memo: '가파른 붉은 벽돌 계단 끝에서 동네 지붕이 한눈에 내려다보여요.' },
     { id: 's1', zone: 'seochang', role: 'prophet', state: 'waiting', agree: 1, need: 2, waitReady: true, waitUntil: 0,
-      title: '서창 화단 하얀 토끼 출몰지', short: '토끼', author: '서창토끼', likes: 0, photo: 'rabbit', x: 268, y: 125,
+      title: '서창 화단 하얀 토끼 출몰지', short: '토끼', author: '서창토끼', likes: 0, photo: 'rabbit', lat: 35.41860, lng: 129.16820, lab: 'bot',
       memo: '해 질 무렵 화단 쪽에 하얀 토끼가 자주 나와요. 깜짝 놀라지 말고 살짝 한 컷.' },
     { id: 's2', zone: 'seochang', role: 'pioneer', state: 'active', likes: 11,
-      title: '서창 옛길 감나무 담벼락', short: '감나무', original: '옛길산책', lord: '옛길산책', photo: 'persimmon', x: 342, y: 185,
+      title: '서창 옛길 감나무 담벼락', short: '감나무', original: '옛길산책', lord: '옛길산책', photo: 'persimmon', lat: 35.41550, lng: 129.17650, lab: 'top',
       memo: '가을이면 담벼락 위로 감이 주렁주렁. 옛길 분위기가 그대로 남아 있어요.' },
     { id: 's3', zone: 'seochang', role: 'lord', state: 'hall', hall: true, likes: 19, levelTag: '명예의 전당 Lv.3',
-      title: '서창 삼거리 새벽 포장마차 불빛', short: '포장마차', original: '야간비행', lord: '야간비행', photo: 'pojang', x: 272, y: 240,
+      title: '서창 삼거리 새벽 포장마차 불빛', short: '포장마차', original: '야간비행', lord: '야간비행', photo: 'pojang', lat: 35.41180, lng: 129.17360, lab: 'bot',
       memo: '새벽 2시, 삼거리 포장마차 불빛이 안개에 번져요. 야간 라이더들의 쉼표 같은 자리.' }
   ];
 
@@ -826,15 +840,16 @@
   ];
 
   const K = {
-    starter: 'dhk1:starter', unlocked: 'dhk1:unlocked', xp: 'dhk1:xp', booster: 'dhk1:booster',
-    badges: 'dhk1:badges', spots: 'dhk1:spots', invited: 'dhk1:invited', lv2: 'dhk1:lv2'
+    starter: 'dhk2:starter', unlocked: 'dhk2:unlocked', xp: 'dhk2:xp', booster: 'dhk2:booster',
+    badges: 'dhk2:badges', spots: 'dhk2:spots', invited: 'dhk2:invited', lv2: 'dhk2:lv2'
   };
 
   /* ================= state ================= */
   let S = null;
   const ui = {
     tab: 'map', questFilter: 'mine', sheetSpot: null, modal: null,
-    narouterSelected: null, inviteStep: 1, form: { title: '', memo: '' }
+    narouterSelected: null, inviteStep: 1, form: { title: '', memo: '' },
+    pickMode: false, pickLatLng: null
   };
   let lastBoosterActive = false;
 
@@ -845,6 +860,19 @@
       spots: BASE_SPOTS.map((b) => Object.assign({}, b)),
       lv2Done: false, invited: false
     };
+  }
+
+  function normalizeSpot(o, b) {
+    const sp = Object.assign({}, b || {}, (o && typeof o === 'object') ? o : {});
+    if (sp.x !== undefined || sp.y !== undefined) { delete sp.x; delete sp.y; }
+    if (typeof sp.lat !== 'number' || typeof sp.lng !== 'number' || !isFinite(sp.lat) || !isFinite(sp.lng)) {
+      const z = ZONES[sp.zone] || ZONES.deokgye;
+      const j = (Math.random() - 0.5) * 0.004;
+      sp.lat = z.center[0] + j;
+      sp.lng = z.center[1] + j;
+    }
+    if (!sp.lab) sp.lab = 'bot';
+    return sp;
   }
 
   function loadState() {
@@ -869,10 +897,10 @@
         const list = [];
         for (const b of BASE_SPOTS) {
           const o = saved[b.id];
-          list.push(o && typeof o === 'object' ? Object.assign({}, b, o) : Object.assign({}, b));
+          list.push(normalizeSpot(o, b));
         }
         for (const id of Object.keys(saved)) {
-          if (!BASE_SPOTS.some((b) => b.id === id)) list.push(Object.assign({}, saved[id]));
+          if (!BASE_SPOTS.some((b) => b.id === id)) list.push(normalizeSpot(saved[id], null));
         }
         d.spots = list;
       }
@@ -948,15 +976,20 @@
     if (s.length > 6) s = s.slice(0, 5);
     return s || '새 핀';
   }
+  function distM(lat1, lng1, lat2, lng2) {
+    const dy = (lat1 - lat2) * 111320;
+    const dx = (lng1 - lng2) * 111320 * Math.cos(35.39 * Math.PI / 180);
+    return Math.sqrt(dx * dx + dy * dy);
+  }
   function pickSlot(zone) {
     const used = S.spots.filter((s) => s.zone === zone);
     const slots = ZONES[zone].slots;
     for (let i = 0; i < slots.length; i++) {
       const p = slots[i];
-      if (!used.some((u) => Math.hypot(u.x - p[0], u.y - p[1]) < 26)) return { x: p[0], y: p[1], lab: p[2] || 'bot' };
+      if (!used.some((u) => distM(u.lat, u.lng, p.lat, p.lng) < 90)) return { lat: p.lat, lng: p.lng, lab: p.lab || 'bot' };
     }
     const base = slots[used.length % slots.length];
-    return { x: base[0] + (Math.random() * 8 - 4), y: base[1] + (Math.random() * 8 - 4), lab: base[2] || 'bot' };
+    return { lat: base.lat + (Math.random() * 0.0016 - 0.0008), lng: base.lng + (Math.random() * 0.0016 - 0.0008), lab: base.lab || 'bot' };
   }
 
   /* ================= scenes (inline SVG photos) ================= */
@@ -1148,25 +1181,45 @@
   }
   function pinHTML(sp) {
     const locked = S.unlocked.indexOf(sp.zone) === -1;
-    const cls = 'pin role-' + sp.role + ' state-' + sp.state + (sp.myRole ? ' is-mine' : '') + (locked ? ' is-locked' : '');
-    const aria = esc(sp.title) + ' (' + ZONES[sp.zone].name + (locked ? ' 잠김' : '') + ')';
-    return '<button type="button" class="' + cls + '" data-action="open-spot" data-id="' + sp.id + '" style="left:' + (sp.x / 400 * 100).toFixed(2) + '%;top:' + (sp.y / 440 * 100).toFixed(2) + '%" aria-label="' + aria + '"' + (sp.lab === 'top' ? ' data-lab="top"' : '') + '>' +
+    const cls = 'pin dhk-pin role-' + sp.role + ' state-' + sp.state + (sp.myRole ? ' is-mine' : '') + (locked ? ' is-locked' : '');
+    return '<div class="' + cls + '" data-spot="' + esc(sp.id) + '"' + (sp.lab === 'top' ? ' data-lab="top"' : '') + '>' +
       '<span class="pin-dot">' + pinEmoji(sp) + '</span>' +
       '<span class="pin-label">' + esc(sp.short || shortTitle(sp.title)) + '</span>' +
       (sp.myRole ? '<span class="pin-mine">★</span>' : '') +
       (locked ? '<span class="pin-lock">🔒</span>' : '') +
-      '</button>';
+      '</div>';
   }
 
   function renderMap() {
-    const map = $('#map');
-    ZONE_ORDER.forEach(function (z) { map.classList.toggle('locked-' + z, S.unlocked.indexOf(z) === -1); });
-    $('#pinLayer').innerHTML = S.spots.map(pinHTML).join('');
-    $('#zoneLayer').innerHTML = ZONE_ORDER.map(function (z) {
-      return '<div class="zone-tag" data-zone="' + z + '" style="left:' + ZONE_TAG[z].x + '%;top:' + ZONE_TAG[z].y + '%">' +
+    const mapEl = $('#map');
+    ZONE_ORDER.forEach(function (z) { mapEl.classList.toggle('locked-' + z, S.unlocked.indexOf(z) === -1); });
+    if (!LH.map) return;
+    LH.zoneLabelLayer.clearLayers();
+    ZONE_ORDER.forEach(function (z) {
+      const locked = S.unlocked.indexOf(z) === -1;
+      const html = '<div class="zone-tag2' + (locked ? ' is-locked' : ' is-open') + '" data-zone="' + z + '">' +
         '<span class="zone-name">' + ZONES[z].name + '</span>' +
-        '<span class="zone-lock">🔒 Lv.2</span></div>';
-    }).join('');
+        (locked ? '<span class="zone-lock">🔒 Lv.2</span>' : '') + '</div>';
+      L.marker(ZONES[z].labelAt, {
+        icon: L.divIcon({ className: 'zone-label-mk', html: html, iconSize: [1, 1], iconAnchor: [0, 0] }),
+        interactive: false, keyboard: false, zIndexOffset: -100
+      }).addTo(LH.zoneLabelLayer);
+    });
+    LH.pinLayer.clearLayers();
+    S.spots.forEach(function (sp) {
+      const locked = S.unlocked.indexOf(sp.zone) === -1;
+      const offset = (sp.myRole ? 400 : 0) + (sp.state === 'open' ? 200 : 0) + (locked ? -40 : 0);
+      const m = L.marker([sp.lat, sp.lng], {
+        icon: L.divIcon({ className: 'dhk-mk', html: pinHTML(sp), iconSize: [44, 44], iconAnchor: [22, 22] }),
+        keyboard: true, title: sp.title + ' (' + ZONES[sp.zone].name + (locked ? ' 잠김' : '') + ')', zIndexOffset: offset
+      });
+      m.on('click', function (ev) {
+        if (ev && ev.originalEvent) { try { L.DomEvent.stopPropagation(ev); } catch (e) {} }
+        if (ui.pickMode) { handlePickOnMap({ lat: sp.lat, lng: sp.lng }); return; }
+        openSheet(sp.id);
+      });
+      m.addTo(LH.pinLayer);
+    });
   }
 
   /* ================= render: quests ================= */
@@ -1508,16 +1561,21 @@
     root.hidden = false;
   }
 
-  function openSheet(id) { ui.sheetSpot = id; renderSheet(); syncScrollLock(); }
+  function openSheet(id) {
+    ui.sheetSpot = id;
+    const sp = findSpot(id);
+    if (sp && LH.map) { try { LH.map.panTo([sp.lat, sp.lng], { animate: true, duration: .35 }); } catch (e) {} }
+    renderSheet(); syncScrollLock();
+  }
   function closeSheet() { ui.sheetSpot = null; renderSheet(); syncScrollLock(); }
   function syncScrollLock() { document.body.classList.toggle('locked-scroll', !!(ui.sheetSpot || ui.modal)); }
 
   /* ================= modal ================= */
-  function openModal(obj) { ui.modal = obj; if (obj.type === 'invite') ui.inviteStep = 1; renderModal(); syncScrollLock(); }
+  function openModal(obj) { ui.modal = obj; if (obj.type === 'invite') ui.inviteStep = 1; renderModal(); syncScrollLock(); syncPickMarker(); }
   function closeModal() {
     ui.modal = null; ui.inviteStep = 1;
     const root = $('#modalRoot'); root.hidden = true; root.innerHTML = '';
-    syncScrollLock();
+    syncScrollLock(); syncPickMarker();
   }
   function resetForm() { ui.form = { title: '', memo: '' }; }
 
@@ -1637,13 +1695,17 @@
     const zonePicker = S.unlocked.map(function (z) {
       return '<button type="button" class="zone-pick' + (m.zone === z ? ' is-sel' : '') + '" data-action="pick-zone" data-zone="' + z + '">' + ZONES[z].name + '</button>';
     }).join('');
+    const pickedHtml = m.picked
+      ? '<div class="picked-box">📍 ' + ZONES[m.zone].name + ' · 지도에서 고른 자리에 꽂아요<span>' + Number(m.picked.lat).toFixed(5) + ', ' + Number(m.picked.lng).toFixed(5) + '</span></div>'
+      : '';
     return '<div class="modal-backdrop" data-action="close-modal"></div>' +
       '<div class="modal-card modal-sheet" role="dialog" aria-modal="true" aria-label="예언 깃발 꽂기">' +
       '<div class="modal-head"><h2 class="modal-title">🔮 예언 깃발 꽂기</h2><button type="button" class="icon-close" data-action="close-modal" aria-label="닫기">✕</button></div>' +
       '<div class="guide-box"><strong>예언자 규칙</strong><span>집에서 핀만 찍어 두세요. <b>이웃 공감 2개 + 30분</b>이 지나면 퀘스트가 열려요. 열린 퀘스트의 첫 직찍은 콜럼버스가 <b>+50 XP</b>!</span></div>' +
+      pickedHtml +
       '<div class="field"><label for="fTitle">예언할 장소 이름</label><input id="fTitle" type="text" maxlength="30" placeholder="예: 덕계천 다리 위 노을" value="' + esc(ui.form.title) + '"></div>' +
       '<div class="field"><label for="fMemo">한 줄 예언 메모 (선택)</label><textarea id="fMemo" maxlength="90" placeholder="언제, 어떤 장면이 펼쳐지나요?">' + esc(ui.form.memo) + '</textarea></div>' +
-      '<div class="field"><label>동네 (열린 동네에서 선택)</label><div class="zone-picker">' + zonePicker + '</div></div>' +
+      '<div class="field"><label>' + (m.picked ? '동네 (다른 동네를 고르면 기본 자리로 꽂혀요)' : '동네 (열린 동네에서 선택)') + '</label><div class="zone-picker">' + zonePicker + '</div></div>' +
       (m.error ? '<p class="form-err" role="alert">' + esc(m.error) + '</p>' : '') +
       '<button type="button" class="btn btn-amber block lg" style="margin-top:12px" data-action="confirm-prophecy">🔮 예언 깃발 투척하기 (+10 XP)</button>' +
       '<p class="modal-hint">꽂은 뒤 상세 화면에서 <b>테스트용 30분 건너뛰기</b>와 <b>공감 +1</b>로 바로 열어 볼 수 있어요.</p>' +
@@ -1747,9 +1809,10 @@
     ui.sheetSpot = null;
     save();
     closeModal();
-    resetMapView();
     switchTab('map');
     renderAll();
+    if (LH.map) { try { LH.map.invalidateSize(); } catch (e) {} }
+    fitAllSpots();
     renderSheet();
     if (viaInvite) toast('🌫️ 안개가 걷혔어요 — ' + ZONES[zone].name + ' 오픈!');
     vibrate(40);
@@ -1776,17 +1839,54 @@
     clearStorage();
     ui.sheetSpot = null; ui.modal = null; ui.questFilter = 'mine'; ui.narouterSelected = null; ui.inviteStep = 1;
     resetForm();
+    exitPickMode();
     closeModal();
     closeSheet();
     loadState();
     renderAll();
+    fitAllSpots();
     toast('🧪 처음 상태로 초기화했어요!');
   }
 
   /* photo modal helpers */
   function openProphecyModal() {
+    if (ui.tab === 'map' && LH.map) { enterPickMode(); return; }
     resetForm();
     openModal({ type: 'prophecy', zone: S.starter, error: '' });
+  }
+  function enterPickMode() {
+    if (ui.tab !== 'map') switchTab('map');
+    ui.pickMode = true;
+    $('#pickBar').hidden = false;
+    $('#map').classList.add('is-picking');
+    toast('📍 예언 깃발을 꽂을 위치를 지도에서 탭하세요');
+    try { if (LH.map) LH.map.getContainer().scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
+  }
+  function exitPickMode() {
+    ui.pickMode = false;
+    const bar = $('#pickBar'); if (bar) bar.hidden = true;
+    const m = $('#map'); if (m) m.classList.remove('is-picking');
+  }
+  function handlePickOnMap(latlng) {
+    if (!latlng) return;
+    const z = zoneAtLatLng(latlng);
+    if (!z) { toast('덕계동·평산동·서창동 동네 안쪽을 탭해 주세요'); return; }
+    if (S.unlocked.indexOf(z) === -1) { toast('🔒 ' + ZONES[z].name + '은 잠겨 있어요. 열린 동네 위에 꽂아 주세요'); return; }
+    exitPickMode();
+    resetForm();
+    openModal({ type: 'prophecy', zone: z, error: '', picked: { lat: latlng.lat, lng: latlng.lng } });
+  }
+  function syncPickMarker() {
+    if (!LH.map) return;
+    if (LH.pickMarker) { LH.map.removeLayer(LH.pickMarker); LH.pickMarker = null; }
+    if (ui.modal && ui.modal.type === 'prophecy' && ui.modal.picked) {
+      const html = '<div class="pin dhk-pin role-prophet state-waiting is-mine" data-lab="top"><span class="pin-dot">🔮</span><span class="pin-label">여기!</span></div>';
+      LH.pickMarker = L.marker([ui.modal.picked.lat, ui.modal.picked.lng], {
+        icon: L.divIcon({ className: 'dhk-mk', html: html, iconSize: [44, 44], iconAnchor: [22, 22] }),
+        interactive: false, keyboard: false, zIndexOffset: 600
+      }).addTo(LH.map);
+      try { LH.map.panTo([ui.modal.picked.lat, ui.modal.picked.lng], { animate: true, duration: .35 }); } catch (e) {}
+    }
   }
   function openCameraModal(kind, spotId) {
     const sp = spotId ? findSpot(spotId) : null;
@@ -1802,6 +1902,7 @@
     if (!ui.modal) return;
     if (ui.modal.type === 'camera' || ui.modal.type === 'prophecy') {
       if (S.unlocked.indexOf(zone) === -1) return;
+      if (ui.modal.type === 'prophecy' && ui.modal.zone !== zone) { ui.modal.picked = null; syncPickMarker(); }
       ui.modal.zone = zone;
       renderModal();
     }
@@ -1835,12 +1936,14 @@
     reader.readAsDataURL(file);
   }
 
-  function makeNewSpot(zone, role, title, memo) {
-    const pos = pickSlot(zone);
+  function makeNewSpot(zone, role, title, memo, at) {
+    const pos = (at && typeof at.lat === 'number' && typeof at.lng === 'number')
+      ? { lat: at.lat, lng: at.lng, lab: 'top' }
+      : pickSlot(zone);
     return {
       id: 'u' + Date.now().toString(36) + Math.floor(Math.random() * 900 + 100),
       zone: zone, role: role, title: title.slice(0, 30), short: shortTitle(title),
-      memo: (memo || '').slice(0, 100), likes: 0, x: pos.x, y: pos.y, lab: pos.lab, createdAt: Date.now()
+      memo: (memo || '').slice(0, 100), likes: 0, lat: pos.lat, lng: pos.lng, lab: pos.lab, createdAt: Date.now()
     };
   }
 
@@ -1849,7 +1952,9 @@
     const title = ui.form.title.trim();
     if (!title) { ui.modal.error = '장소 이름을 적어 주세요. (예: 덕계천 다리 위 노을)'; renderModal(); return; }
     const zone = (ui.modal.zone && S.unlocked.indexOf(ui.modal.zone) !== -1) ? ui.modal.zone : S.starter;
-    const sp = makeNewSpot(zone, 'prophet', title, ui.form.memo.trim());
+    const picked = (ui.modal.picked && ui.modal.zone === zone) ? ui.modal.picked : null;
+    const sp = makeNewSpot(zone, 'prophet', title, ui.form.memo.trim(), picked);
+    ui.pickLatLng = null;
     sp.state = 'waiting'; sp.agree = 0; sp.need = 2; sp.waitReady = false; sp.waitUntil = Date.now() + 30 * 60 * 1000;
     sp.author = '정석 님'; sp.photo = 'pending'; sp.myRole = 'prophet';
     S.spots.push(sp);
@@ -1949,46 +2054,72 @@
     toastTimer = setTimeout(function () { el.classList.remove('show'); }, ms || 2300);
   }
 
-  /* ================= map zoom / pan ================= */
-  const view = { z: 1, tx: 0, ty: 0 };
-  function applyView(instant) {
-    const w = $('#mapWorld');
-    w.style.transition = instant ? 'none' : '';
-    w.style.transform = 'translate(' + view.tx + 'px,' + view.ty + 'px) scale(' + view.z + ')';
-  }
-  function zoomMap(factor) {
-    view.z = Math.max(1, Math.min(2, view.z * factor));
-    if (view.z === 1) { view.tx = 0; view.ty = 0; }
-    applyView(false);
-  }
-  function resetMapView() { view.z = 1; view.tx = 0; view.ty = 0; applyView(false); }
+  /* ================= real Leaflet map ================= */
+  const LH = { map: null, pinLayer: null, zoneLayer: null, zoneLabelLayer: null, tiles: null, tileOk: 0, tileErr: 0, pickMarker: null };
 
-  let drag = null, suppressClick = false;
-  function bindMapGestures() {
-    const vp = $('#mapViewport');
-    vp.addEventListener('pointerdown', function (e) {
-      if (e.pointerType === 'mouse' && e.button !== 0) return;
-      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, tx: view.tx, ty: view.ty, moved: false };
-    });
-    window.addEventListener('pointermove', function (e) {
-      if (!drag || e.pointerId !== drag.id) return;
-      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-      if (!drag.moved && Math.hypot(dx, dy) > 7) drag.moved = true;
-      if (drag.moved && view.z > 1) {
-        view.tx = drag.tx + dx; view.ty = drag.ty + dy;
-        applyView(true);
+  function zoneAtLatLng(latlng) {
+    const lat = latlng.lat, lng = latlng.lng;
+    for (let k = 0; k < ZONE_ORDER.length; k++) {
+      const z = ZONE_ORDER[k];
+      const poly = ZONES[z].poly;
+      let inside = false;
+      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const yi = poly[i][0], xi = poly[i][1], yj = poly[j][0], xj = poly[j][1];
+        const hit = ((yi > lat) !== (yj > lat)) && (lng < (xj - xi) * (lat - yi) / (yj - yi) + xi);
+        if (hit) inside = !inside;
       }
-    });
-    window.addEventListener('pointerup', function (e) {
-      if (drag && e.pointerId === drag.id) {
-        if (drag.moved) { suppressClick = true; setTimeout(function () { suppressClick = false; }, 60); }
-        drag = null;
-      }
-    });
-    window.addEventListener('pointercancel', function () { drag = null; });
-    vp.addEventListener('click', function (e) {
-      if (suppressClick) { e.stopPropagation(); e.preventDefault(); suppressClick = false; }
-    }, true);
+      if (inside) return z;
+    }
+    return null;
+  }
+
+  function fitAllSpots() {
+    if (!LH.map || typeof L === 'undefined') return;
+    const pts = S.spots.map(function (s) { return [s.lat, s.lng]; });
+    if (!pts.length) return;
+    try { LH.map.fitBounds(L.latLngBounds(pts), { paddingTopLeft: [10, 6], paddingBottomRight: [10, 20], maxZoom: 14 }); } catch (e) {}
+  }
+
+  function initLeafletMap() {
+    const host = $('#leafletMap');
+    if (typeof L === 'undefined' || !L.map || !host) {
+      const fb = $('#mapFallback'); if (fb) fb.hidden = false;
+      const lf = $('#leafletMap'); if (lf) lf.style.display = 'none';
+      return;
+    }
+    try {
+      const map = L.map(host, {
+        zoomControl: false, attributionControl: true, minZoom: 11, maxZoom: 18,
+        center: [35.395, 129.155], zoom: 13
+      });
+      LH.map = map;
+      if (map.attributionControl) map.attributionControl.setPrefix(false);
+      const tiles = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19, minZoom: 11, crossOrigin: true,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
+      });
+      LH.tiles = tiles;
+      tiles.on('tileload', function () { LH.tileOk++; const tn = $('#tileNote'); if (tn) tn.hidden = true; });
+      tiles.on('tileerror', function () {
+        LH.tileErr++;
+        if (LH.tileOk === 0 && LH.tileErr >= 4) { const tn = $('#tileNote'); if (tn) tn.hidden = false; }
+      });
+      tiles.addTo(map);
+      LH.zoneLayer = L.layerGroup().addTo(map);
+      LH.zoneLabelLayer = L.layerGroup().addTo(map);
+      LH.pinLayer = L.layerGroup().addTo(map);
+      ZONE_ORDER.forEach(function (z) {
+        L.polygon(ZONES[z].poly, {
+          className: 'zone-poly zone-' + z, interactive: false, weight: 2, fill: true, fillOpacity: 0.2
+        }).addTo(LH.zoneLayer);
+      });
+      map.on('click', function (e) {
+        if (ui.pickMode) handlePickOnMap(e.latlng);
+      });
+      window.addEventListener('resize', function () { try { map.invalidateSize(); } catch (e) {} });
+    } catch (e) {
+      const fb = $('#mapFallback'); if (fb) fb.hidden = false;
+    }
   }
 
   /* ================= tabs & global render ================= */
@@ -1999,8 +2130,10 @@
   }
   function switchTab(tab) {
     if (!tab) return;
+    if (tab !== 'map') exitPickMode();
     ui.tab = tab;
     updateTabbar();
+    if (tab === 'map' && LH.map) { try { LH.map.invalidateSize(); } catch (e) {} }
     try { window.scrollTo({ top: 0, behavior: 'auto' }); } catch (e) { window.scrollTo(0, 0); }
   }
 
@@ -2026,9 +2159,10 @@
       case 'open-spot': openSheet(id); break;
       case 'close-sheet': closeSheet(); break;
       case 'quest-filter': ui.questFilter = el.dataset.filter; renderQuests(); break;
-      case 'zoom-in': zoomMap(1.25); break;
-      case 'zoom-out': zoomMap(0.8); break;
-      case 'map-reset': resetMapView(); break;
+      case 'zoom-in': if (LH.map) LH.map.zoomIn(); break;
+      case 'zoom-out': if (LH.map) LH.map.zoomOut(); break;
+      case 'map-reset': fitAllSpots(); break;
+      case 'cancel-pick': exitPickMode(); break;
       case 'open-prophecy': openProphecyModal(); break;
       case 'open-pioneer': openCameraModal('pioneer', null); break;
       case 'open-columbus': openCameraModal('columbus', id); break;
@@ -2111,9 +2245,15 @@
 
   /* ================= boot ================= */
   loadState();
-  bindMapGestures();
+  initLeafletMap();
   renderAll();
+  if (LH.map) {
+    try { LH.map.invalidateSize(); } catch (e) {}
+    fitAllSpots();
+    setTimeout(fitAllSpots, 120);
+  }
   updateTabbar();
+  window.__dhk = { get map() { return LH.map; }, get state() { return S; }, get ui() { return ui; }, fitAllSpots: fitAllSpots };
   setInterval(tick, 1000);
 })();
 </script>
