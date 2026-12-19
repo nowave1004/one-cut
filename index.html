@@ -775,7 +775,7 @@
     seochang: {
       name: '서창동', short: '서창',
       center: [35.4163, 129.1730],
-      labelAt: [35.4208, 129.1572],
+      labelAt: [35.4193, 129.1572],
       poly: [[35.4215,129.1665],[35.4220,129.1750],[35.4195,129.1800],[35.4135,129.1795],[35.4105,129.1740],[35.4110,129.1675],[35.4155,129.1655],[35.4200,129.1650]],
       slots: [ { lat: 35.4203, lng: 129.1672, lab: 'top' }, { lat: 35.4122, lng: 129.1768, lab: 'bot' }, { lat: 35.4168, lng: 129.1682, lab: 'bot' } ]
     }
@@ -2077,7 +2077,7 @@
     if (!LH.map || typeof L === 'undefined') return;
     const pts = S.spots.map(function (s) { return [s.lat, s.lng]; });
     if (!pts.length) return;
-    try { LH.map.fitBounds(L.latLngBounds(pts), { paddingTopLeft: [10, 6], paddingBottomRight: [10, 20], maxZoom: 14 }); } catch (e) {}
+    try { LH.map.fitBounds(L.latLngBounds(pts), { paddingTopLeft: [10, 22], paddingBottomRight: [10, 20], maxZoom: 14 }); } catch (e) {}
   }
 
   function initLeafletMap() {
