@@ -749,7 +749,11 @@
   .ob-vf-img, .ob-vf-video {
     position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block;
   }
-  .ob-vf-img { filter: brightness(.72) saturate(1.06); transform: scale(1.02); }
+  .ob-vf-img { filter: brightness(.86) saturate(1.04); transform: scale(1.02); }
+  .ob-cam[data-ob-step="r2-picker"] .ob-vf-img { filter: brightness(.56) saturate(1.02); }
+  .ob-cam[data-ob-step="r2-picker"] .ob-vf-shade {
+    background: linear-gradient(180deg, rgba(7, 12, 26, .82) 0%, rgba(7, 12, 26, .34) 28%, rgba(7, 12, 26, .42) 46%, rgba(7, 12, 26, .84) 72%, rgba(7, 12, 26, .97) 100%);
+  }
   .ob-vf-video { z-index: 1; background: #0D1528; }
   .ob-vf-video[hidden] { display: none; }
   .ob-vf-shade {
@@ -2376,95 +2380,16 @@
 
   /* ================= 2-round cinematic sandbox onboarding ================= */
   const OB_SCENES = [
-    { key: 'park', label: '외산공원 야경', svg:
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 900" preserveAspectRatio="xMidYMid slice">' +
-      '<defs>' +
-      '<linearGradient id="pkSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0B1430"/><stop offset=".5" stop-color="#1B2B52"/><stop offset="1" stop-color="#33486F"/></linearGradient>' +
-      '<linearGradient id="pkWalk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#31456F"/><stop offset="1" stop-color="#1A2949"/></linearGradient>' +
-      '<radialGradient id="pkMoonGlow" cx=".72" cy=".23" r=".32"><stop offset="0" stop-color="#FFE7B0" stop-opacity=".8"/><stop offset=".38" stop-color="#FFD98A" stop-opacity=".22"/><stop offset="1" stop-color="#FFD98A" stop-opacity="0"/></radialGradient>' +
-      '<radialGradient id="pkLamp" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFF3C4" stop-opacity=".95"/><stop offset=".4" stop-color="#FFD98A" stop-opacity=".42"/><stop offset="1" stop-color="#FFD98A" stop-opacity="0"/></radialGradient>' +
-      '</defs>' +
-      '<rect width="600" height="900" fill="url(#pkSky)"/>' +
-      '<g fill="#FFFFFF"><circle cx="70" cy="90" r="1.6" opacity=".8"/><circle cx="150" cy="150" r="1.2" opacity=".6"/><circle cx="240" cy="70" r="1.5" opacity=".7"/><circle cx="330" cy="140" r="1.1" opacity=".6"/><circle cx="510" cy="80" r="1.6" opacity=".7"/><circle cx="540" cy="180" r="1.2" opacity=".55"/><circle cx="40" cy="230" r="1.3" opacity=".5"/><circle cx="110" cy="300" r="1.1" opacity=".45"/></g>' +
-      '<circle cx="432" cy="207" r="220" fill="url(#pkMoonGlow)"/><circle cx="432" cy="205" r="46" fill="#FFF1C2"/><circle cx="450" cy="192" r="40" fill="#1B2B52" opacity=".16"/>' +
-      '<path d="M0 520 Q140 470 300 505 T600 490 V900 H0Z" fill="#101D36"/><path d="M0 590 Q170 548 330 578 T600 562 V900 H0Z" fill="#162746"/>' +
-      '<ellipse cx="140" cy="430" rx="110" ry="130" fill="#0C1A30"/><ellipse cx="52" cy="560" rx="120" ry="150" fill="#0A162A"/><ellipse cx="560" cy="500" rx="110" ry="150" fill="#0C1A30"/>' +
-      '<rect x="132" y="558" width="16" height="150" rx="4" fill="#081224"/>' +
-      '<path d="M0 900 L120 640 Q300 600 480 640 L600 900Z" fill="url(#pkWalk)"/>' +
-      '<ellipse cx="150" cy="700" rx="150" ry="120" fill="#FFD98A" opacity=".14"/>' +
-      '<rect x="146" y="380" width="8" height="320" rx="4" fill="#0A142A"/><rect x="130" y="360" width="40" height="10" rx="5" fill="#0A142A"/>' +
-      '<circle cx="150" cy="352" r="120" fill="url(#pkLamp)"/><ellipse cx="150" cy="356" rx="16" ry="13" fill="#FFE9B0"/>' +
-      '<rect x="290" y="642" width="200" height="14" rx="5" fill="#6E4F37"/><rect x="290" y="666" width="200" height="14" rx="5" fill="#84603F"/><rect x="290" y="696" width="200" height="12" rx="5" fill="#5E432F"/>' +
-      '<rect x="304" y="708" width="10" height="44" rx="3" fill="#2A1E16"/><rect x="466" y="708" width="10" height="44" rx="3" fill="#2A1E16"/><rect x="290" y="614" width="200" height="10" rx="5" fill="#7A573B"/>' +
-      '<path d="M282 640 q10 -34 32 -40 M498 640 q-10 -34 -32 -40" stroke="#6E4F37" stroke-width="10" fill="none" stroke-linecap="round"/>' +
-      '<g fill="#FFD98A"><circle cx="260" cy="540" r="4" opacity=".85"/><circle cx="336" cy="590" r="3" opacity=".7"/><circle cx="410" cy="500" r="3.5" opacity=".75"/><circle cx="212" cy="620" r="3" opacity=".65"/><circle cx="520" cy="560" r="4" opacity=".6"/><circle cx="74" cy="500" r="3" opacity=".55"/></g>' +
-      '<g fill="#0A1528"><path d="M0 900 V840 q30 -40 60 -10 q20 -26 44 2 V900Z"/><path d="M600 900 V830 q-34 -36 -62 -6 q-22 -24 -42 4 V900Z"/></g>' +
-      '</svg>' },
-    { key: 'mist', label: '징검다리 물안개', svg:
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 900" preserveAspectRatio="xMidYMid slice">' +
-      '<defs>' +
-      '<linearGradient id="miSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#B9D3E3"/><stop offset=".45" stop-color="#E4EDEE"/><stop offset="1" stop-color="#A7C4D2"/></linearGradient>' +
-      '<linearGradient id="miWater" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#B7D1DC"/><stop offset=".5" stop-color="#93B4C5"/><stop offset="1" stop-color="#6D93A8"/></linearGradient>' +
-      '<radialGradient id="miSun" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFF6DC" stop-opacity=".95"/><stop offset=".45" stop-color="#FFE9B8" stop-opacity=".45"/><stop offset="1" stop-color="#FFE9B8" stop-opacity="0"/></radialGradient>' +
-      '<linearGradient id="miMist" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0"/><stop offset=".5" stop-color="#FFFFFF" stop-opacity=".72"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient>' +
-      '</defs>' +
-      '<rect width="600" height="900" fill="url(#miSky)"/>' +
-      '<circle cx="170" cy="236" r="170" fill="url(#miSun)"/><circle cx="170" cy="232" r="44" fill="#FFF7E2"/>' +
-      '<path d="M0 420 Q120 360 250 404 T600 380 V520 H0Z" fill="#A9C5D3" opacity=".7"/><path d="M0 470 Q160 420 320 462 T600 440 V560 H0Z" fill="#8FB1C3" opacity=".6"/>' +
-      '<rect y="500" width="600" height="400" fill="url(#miWater)"/><rect y="360" width="600" height="190" fill="url(#miMist)"/>' +
-      '<path d="M0 500 H600" stroke="#FFFFFF" stroke-width="6" opacity=".5"/>' +
-      '<g fill="#FFFFFF"><ellipse cx="140" cy="520" rx="220" ry="34" opacity=".55"/><ellipse cx="470" cy="560" rx="240" ry="40" opacity=".45"/><ellipse cx="260" cy="640" rx="280" ry="42" opacity=".32"/><ellipse cx="430" cy="740" rx="260" ry="46" opacity=".2"/></g>' +
-      '<g fill="#5F7581"><ellipse cx="300" cy="806" rx="92" ry="26"/><ellipse cx="300" cy="796" rx="80" ry="18" fill="#7F949E"/><ellipse cx="306" cy="716" rx="74" ry="22"/><ellipse cx="306" cy="708" rx="64" ry="15" fill="#8196A0"/><ellipse cx="298" cy="640" rx="60" ry="18"/><ellipse cx="298" cy="633" rx="50" ry="12" fill="#8499A2"/><ellipse cx="304" cy="576" rx="48" ry="15"/><ellipse cx="304" cy="570" rx="40" ry="10" fill="#879CA5"/><ellipse cx="300" cy="524" rx="38" ry="12"/><ellipse cx="300" cy="519" rx="31" ry="8" fill="#8BA0A8"/></g>' +
-      '<g stroke="#3E6170" stroke-width="4" stroke-linecap="round" fill="none"><path d="M38 900 Q32 780 48 680"/><path d="M58 900 Q64 800 50 720"/><path d="M80 900 Q84 820 72 760"/><path d="M562 900 Q568 780 552 680"/><path d="M542 900 Q536 800 550 720"/><path d="M520 900 Q516 820 528 760"/></g>' +
-      '<g stroke="#FFFFFF" stroke-width="3" opacity=".35" stroke-linecap="round"><path d="M120 860 H240"/><path d="M360 840 H500"/><path d="M60 780 H190"/><path d="M420 790 H560"/></g>' +
-      '</svg>' },
-    { key: 'bridge', label: '육교 노을', svg:
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 900" preserveAspectRatio="xMidYMid slice">' +
-      '<defs>' +
-      '<linearGradient id="brSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#27305C"/><stop offset=".34" stop-color="#7A4A66"/><stop offset=".58" stop-color="#D9604C"/><stop offset=".8" stop-color="#F7B267"/><stop offset="1" stop-color="#FFD79B"/></linearGradient>' +
-      '<radialGradient id="brSun" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFF2CC" stop-opacity=".95"/><stop offset=".4" stop-color="#FFD58A" stop-opacity=".45"/><stop offset="1" stop-color="#FFD58A" stop-opacity="0"/></radialGradient>' +
-      '<linearGradient id="brRoad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2A2E48"/><stop offset="1" stop-color="#141830"/></linearGradient>' +
-      '</defs>' +
-      '<rect width="600" height="900" fill="url(#brSky)"/>' +
-      '<g fill="#FFE3C9" opacity=".45"><ellipse cx="140" cy="300" rx="130" ry="14"/><ellipse cx="470" cy="250" rx="110" ry="12"/><ellipse cx="330" cy="360" rx="150" ry="12"/><ellipse cx="90" cy="420" rx="100" ry="10"/></g>' +
-      '<circle cx="300" cy="560" r="200" fill="url(#brSun)"/><circle cx="300" cy="552" r="62" fill="#FFE9B5"/>' +
-      '<path d="M0 640 L70 600 L110 620 L160 580 L210 616 L260 588 L310 622 L370 586 L420 618 L480 590 L540 624 L600 598 V700 H0Z" fill="#3B3054" opacity=".85"/>' +
-      '<rect y="668" width="600" height="232" fill="url(#brRoad)"/>' +
-      '<rect x="120" y="560" width="26" height="340" fill="#171B2E"/><rect x="454" y="560" width="26" height="340" fill="#171B2E"/>' +
-      '<rect y="470" width="600" height="46" fill="#1B2036"/><rect y="456" width="600" height="8" fill="#262B46"/><rect y="448" width="600" height="9" fill="#1B2036"/>' +
-      '<g stroke="#1B2036" stroke-width="6"><line x1="24" y1="448" x2="24" y2="456"/><line x1="72" y1="448" x2="72" y2="456"/><line x1="120" y1="448" x2="120" y2="456"/><line x1="168" y1="448" x2="168" y2="456"/><line x1="216" y1="448" x2="216" y2="456"/><line x1="264" y1="448" x2="264" y2="456"/><line x1="312" y1="448" x2="312" y2="456"/><line x1="360" y1="448" x2="360" y2="456"/><line x1="408" y1="448" x2="408" y2="456"/><line x1="456" y1="448" x2="456" y2="456"/><line x1="504" y1="448" x2="504" y2="456"/><line x1="552" y1="448" x2="552" y2="456"/></g>' +
-      '<rect y="516" width="600" height="8" fill="#101425" opacity=".55"/>' +
-      '<g fill="#171B2E"><circle cx="386" cy="430" r="10"/><rect x="377" y="440" width="18" height="52" rx="5"/><rect x="374" y="490" width="7" height="40"/><rect x="391" y="490" width="7" height="40"/><rect x="150" y="512" width="20" height="110" rx="2"/></g>' +
-      '<g fill="#FFB36B"><circle cx="60" cy="530" r="3" opacity=".8"/><circle cx="530" cy="520" r="3" opacity=".7"/><circle cx="240" cy="540" r="2.4" opacity=".6"/></g>' +
-      '<g stroke="#171B2E" stroke-width="3" fill="none" opacity=".8"><path d="M430 140 q16 -12 32 0 q16 -12 32 0"/><path d="M120 190 q12 -9 24 0 q12 -9 24 0"/></g>' +
-      '</svg>' },
-    { key: 'alley', label: '동네 골목길', svg:
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 900" preserveAspectRatio="xMidYMid slice">' +
-      '<defs>' +
-      '<linearGradient id="alSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1C2748"/><stop offset=".45" stop-color="#3E3F68"/><stop offset=".75" stop-color="#8A5E64"/><stop offset="1" stop-color="#C98465"/></linearGradient>' +
-      '<linearGradient id="alFloor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#39435F"/><stop offset="1" stop-color="#1A2238"/></linearGradient>' +
-      '<radialGradient id="alLamp" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFF0BE" stop-opacity=".92"/><stop offset=".4" stop-color="#FFD98A" stop-opacity=".4"/><stop offset="1" stop-color="#FFD98A" stop-opacity="0"/></radialGradient>' +
-      '<linearGradient id="alWin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE3A6"/><stop offset="1" stop-color="#FFB95E"/></linearGradient>' +
-      '</defs>' +
-      '<rect width="600" height="900" fill="url(#alSky)"/>' +
-      '<g fill="#FFFFFF" opacity=".7"><circle cx="88" cy="82" r="1.5"/><circle cx="220" cy="54" r="1.2"/><circle cx="500" cy="96" r="1.6"/><circle cx="420" cy="44" r="1.1"/></g>' +
-      '<rect x="248" y="238" width="104" height="300" fill="#212A46"/>' +
-      '<g fill="url(#alWin)" opacity=".9"><rect x="260" y="258" width="20" height="24" rx="2"/><rect x="290" y="258" width="20" height="24" rx="2"/><rect x="320" y="258" width="20" height="24" rx="2"/><rect x="260" y="300" width="20" height="24" rx="2" opacity=".55"/><rect x="290" y="300" width="20" height="24" rx="2"/><rect x="320" y="300" width="20" height="24" rx="2" opacity=".7"/><rect x="260" y="342" width="20" height="24" rx="2"/><rect x="290" y="342" width="20" height="24" rx="2" opacity=".45"/><rect x="320" y="342" width="20" height="24" rx="2"/><rect x="260" y="384" width="20" height="24" rx="2" opacity=".7"/><rect x="290" y="384" width="20" height="24" rx="2"/><rect x="320" y="384" width="20" height="24" rx="2" opacity=".5"/></g>' +
-      '<path d="M0 150 L0 620 L180 560 L180 300 L120 200 L60 240Z" fill="#18213B"/><path d="M600 140 L600 620 L420 560 L420 290 L480 196 L546 236Z" fill="#141D35"/>' +
-      '<g fill="url(#alWin)"><rect x="34" y="330" width="46" height="54" rx="4"/><rect x="110" y="372" width="40" height="48" rx="4" opacity=".55"/><rect x="38" y="430" width="44" height="50" rx="4" opacity=".7"/><rect x="512" y="318" width="50" height="58" rx="4"/><rect x="452" y="380" width="42" height="50" rx="4" opacity=".6"/><rect x="516" y="424" width="46" height="50" rx="4" opacity=".8"/></g>' +
-      '<g stroke="#0E1528" stroke-width="4" fill="none" opacity=".85"><path d="M0 210 Q180 250 300 214 T600 198"/><path d="M0 250 Q220 290 360 246 T600 244"/></g>' +
-      '<rect y="520" width="600" height="380" fill="url(#alFloor)"/>' +
-      '<path d="M250 530 H350 L540 900 H60Z" fill="#2F3A57" opacity=".85"/>' +
-      '<rect x="474" y="330" width="9" height="420" rx="4" fill="#0C1327"/><path d="M478 332 q-30 0 -50 -14" stroke="#0C1327" stroke-width="8" fill="none" stroke-linecap="round"/>' +
-      '<circle cx="424" cy="316" r="130" fill="url(#alLamp)"/><ellipse cx="424" cy="318" rx="17" ry="12" fill="#FFE9B0"/>' +
-      '<ellipse cx="390" cy="800" rx="210" ry="90" fill="#FFD98A" opacity=".14"/>' +
-      '<g><rect x="196" y="700" width="34" height="30" rx="4" fill="#5C4534"/><ellipse cx="213" cy="690" rx="30" ry="24" fill="#2F5A4A"/><ellipse cx="190" cy="704" rx="16" ry="14" fill="#284C40"/><rect x="340" y="724" width="42" height="34" rx="4" fill="#4F3A2D"/><ellipse cx="361" cy="708" rx="34" ry="28" fill="#2C5344"/></g>' +
-      '<g fill="#FFD98A"><circle cx="150" cy="620" r="3.5" opacity=".65"/><circle cx="470" cy="600" r="3" opacity=".6"/><circle cx="300" cy="660" r="2.8" opacity=".55"/><circle cx="540" cy="700" r="3.4" opacity=".5"/></g>' +
-      '</svg>' }
+    { key: 'park', label: '외산공원 야경', src: 'assets/samples/sample-park-night.jpg', pos: '50% 58%' },
+    { key: 'mist', label: '징검다리 물안개', src: 'assets/samples/sample-stream-mist.jpg', pos: '50% 64%' },
+    { key: 'bridge', label: '육교 노을', src: 'assets/samples/sample-overpass-sunset.jpg', pos: '50% 52%' },
+    { key: 'alley', label: '동네 골목길', src: 'assets/samples/sample-alley-night.jpg', pos: '50% 60%' }
   ];
-  OB_SCENES.forEach(function (s) {
-    s.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s.svg);
-    delete s.svg;
+  /* preload every sample photo so the full-screen composer background is instant (0 flash) */
+  const OB_PRELOAD = OB_SCENES.map(function (s) {
+    const im = new Image();
+    im.src = s.src;
+    return im;
   });
 
   const OB = {
@@ -2537,7 +2462,7 @@
   function obSampleStripHTML() {
     return OB_SCENES.map(function (s) {
       return '<button type="button" class="ob-sample" data-action="ob-sample" data-key="' + s.key + '">' +
-        '<img src="' + s.src + '" alt="' + esc(s.label) + ' 샘플 사진">' +
+        '<img src="' + s.src + '" alt="' + esc(s.label) + ' 샘플 사진" style="object-position:' + s.pos + '">' +
         '<span>' + esc(s.label) + '</span></button>';
     }).join('');
   }

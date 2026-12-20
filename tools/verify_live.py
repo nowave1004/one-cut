@@ -24,6 +24,18 @@ TAG = sys.argv[3] if len(sys.argv) > 3 else 'live'
 
 res = {'base': BASE, 'checks': [], 'errors': {}, 'pass': 0, 'fail': 0, 'shots': {}}
 
+SAMPLE_FILES = {
+    'park': 'assets/samples/sample-park-night.jpg',
+    'mist': 'assets/samples/sample-stream-mist.jpg',
+    'bridge': 'assets/samples/sample-overpass-sunset.jpg',
+    'alley': 'assets/samples/sample-alley-night.jpg',
+}
+SAMPLE_LABELS = ['외산공원 야경', '징검다리 물안개', '육교 노을', '동네 골목길']
+
+
+def src_tail(u, n=4):
+    return '/'.join((u or '').split('/')[-n:])
+
 
 def check(name, ok, detail=''):
     res['checks'].append({'name': name, 'ok': bool(ok), 'detail': detail})
@@ -98,7 +110,8 @@ def ob_bg_check(page):
       const br = bg.getBoundingClientRect(); const ir = img.getBoundingClientRect();
       const cs = getComputedStyle(img); const ss = scrim ? getComputedStyle(scrim) : null;
       return {bg: {l: br.left, t: br.top, w: br.width, h: br.height},
-              img: {l: ir.left, t: ir.top, w: ir.width, h: ir.height, src: img.src.slice(0, 48),
+              img: {l: ir.left, t: ir.top, w: ir.width, h: ir.height, src: img.src.slice(0, 64),
+                    tail: img.src.split('/').slice(-4).join('/'),
                     naturalW: img.naturalWidth, naturalH: img.naturalHeight,
                     objectFit: cs.objectFit, filter: cs.filter, complete: img.complete},
               scrim: ss ? {bf: ss.backdropFilter || ss.webkitBackdropFilter || ''} : null,
@@ -222,14 +235,18 @@ with sync_playwright() as p:
       const sc = document.querySelector('#obOverlay [data-ob-step="r1-camera"]');
       const samples = Array.from(document.querySelectorAll('.ob-sample')).map(b => ({
         key: b.dataset.key, label: b.querySelector('span').textContent,
-        src: (b.querySelector('img') || {}).src || '', ok: !!(b.querySelector('img') && b.querySelector('img').complete && b.querySelector('img').naturalWidth > 0)}));
+        src: ((b.querySelector('img') || {}).src || '').split('/').slice(-4).join('/'),
+        w: (b.querySelector('img') || {}).naturalWidth || 0, h: (b.querySelector('img') || {}).naturalHeight || 0,
+        ok: !!(b.querySelector('img') && b.querySelector('img').complete && b.querySelector('img').naturalWidth >= 400)}));
       const vf = document.querySelector('.ob-vf-img');
       const video = document.getElementById('obVideo');
       const sh = document.querySelector('.ob-shutter'); const shr = sh ? sh.getBoundingClientRect() : null;
       return {text: sc.innerText.replace(/\\n/g, ' | '),
               stepTxt: document.querySelector('.ob-step').textContent,
               demo: document.querySelector('.ob-demo').textContent.trim(),
-              samples, vfSrc: vf ? vf.src.slice(0, 32) : '', vfOk: !!(vf && vf.complete && vf.naturalWidth > 0),
+              samples, vfSrc: vf ? vf.src.split('/').slice(-4).join('/') : '', vfW: vf ? vf.naturalWidth : 0,
+              vfOk: !!(vf && vf.complete && vf.naturalWidth >= 400),
+              allImgs: (() => { const all = Array.from(document.images); return {total: all.length, broken: all.filter(i => !i.complete || i.naturalWidth === 0).map(i => i.src.slice(-80))}; })(),
               videoHidden: video ? video.hidden : null,
               shutter: shr ? {l: shr.left, r: shr.right, t: shr.top, b: shr.bottom, w: shr.width} : null,
               link: (document.querySelector('.ob-link') || {}).textContent || '',
@@ -237,11 +254,15 @@ with sync_playwright() as p:
     }""")
     check('Round 1 camera: top bar 1/2 · 🧭 콜럼버스 체험 + 체험용 · 실제 저장 안 됨 + 건너뛰기',
           cam['stepTxt'] == '1/2 · 🧭 콜럼버스 체험' and cam['demo'] == '체험용 · 실제 저장 안 됨' and '건너뛰기' in cam['text'], {'step': cam['stepTxt'], 'demo': cam['demo']})
-    check('Round 1 viewfinder: guide copy + styled atmospheric fallback loaded (no broken black box)',
-          cam['guide'] == '눈앞의 동네 순간을 담아 보세요' and cam['vfOk'] and cam['vfSrc'].startswith('data:image/svg+xml'), {'guide': cam['guide'], 'vf': cam['vfSrc'], 'videoHidden': cam['videoHidden']})
-    check('Round 1 sample photo strip: 4 inline data-URL scenes (외산공원 야경 / 징검다리 물안개 / 육교 노을 / 동네 골목길)',
-          [s['label'] for s in cam['samples']] == ['외산공원 야경', '징검다리 물안개', '육교 노을', '동네 골목길'] and
-          all(s['src'].startswith('data:image/svg+xml') and s['ok'] for s in cam['samples']), cam['samples'])
+    check('Round 1 viewfinder: guide copy + real photo fallback assets/samples/sample-park-night.jpg (naturalWidth>=400)',
+          cam['guide'] == '눈앞의 동네 순간을 담아 보세요' and cam['vfOk'] and cam['vfSrc'].endswith(SAMPLE_FILES['park']) and cam['vfW'] >= 400,
+          {'guide': cam['guide'], 'vf': cam['vfSrc'], 'vfW': cam['vfW'], 'videoHidden': cam['videoHidden']})
+    check('Round 1 sample photo strip: 4 photorealistic JPG samples (외산공원 야경 / 징검다리 물안개 / 육교 노을 / 동네 골목길, naturalWidth>=400)',
+          [s['label'] for s in cam['samples']] == SAMPLE_LABELS and
+          [s['key'] for s in cam['samples']] == ['park', 'mist', 'bridge', 'alley'] and
+          all(s['src'].endswith(SAMPLE_FILES[s['key']]) and s['ok'] and s['w'] >= 400 for s in cam['samples']), cam['samples'])
+    check('Round 1 camera: 0 broken images on page (all 4 sample JPGs complete && naturalWidth>=400)',
+          cam['allImgs']['total'] >= 5 and len(cam['allImgs']['broken']) == 0, cam['allImgs'])
     check('Round 1: big white shutter button + 지도 먼저 둘러보기 link',
           cam['shutter'] is not None and 60 <= cam['shutter']['w'] <= 76 and cam['shutter']['b'] <= 844 and cam['link'] == '지도 먼저 둘러보기', cam['shutter'])
     check('Round 1: still zero state writes (spots 10, xp 0, obDone none)',
@@ -250,6 +271,10 @@ with sync_playwright() as p:
     shot_camera = os.path.join(SHOTS, 'one-cut-ob-camera.png')
     page.screenshot(path=shot_camera)
     res['shots']['camera'] = shot_camera
+    if TAG == 'live':
+        shot_real_camera = os.path.join(SHOTS, 'one-cut-real-camera.png')
+        page.screenshot(path=shot_real_camera)
+        res['shots']['real_camera'] = shot_real_camera
 
     # 360×780 좁은 화면 점검
     page.set_viewport_size({'width': 360, 'height': 780})
@@ -278,10 +303,10 @@ with sync_playwright() as p:
               sheet: sr ? {l: sr.left, r: sr.right, t: sr.top, b: sr.bottom, w: sr.width, h: sr.height} : null};
     }""")
     bg = ob_bg_check(page)
-    check('composer: selected photo fills FULL SCREEN background (inset 0, object-fit cover, same exact sample)',
-          bg is not None and bg['img']['objectFit'] == 'cover' and bg['img']['src'].startswith('data:image/svg+xml') and
+    check('composer: selected photo fills FULL SCREEN background (inset 0, object-fit cover, same exact JPG sample assets/samples/sample-stream-mist.jpg)',
+          bg is not None and bg['img']['objectFit'] == 'cover' and bg['img']['tail'].endswith(SAMPLE_FILES['mist']) and
           abs(bg['img']['l']) < 0.6 and abs(bg['img']['t']) < 0.6 and abs(bg['img']['w'] - 390) < 0.6 and abs(bg['img']['h'] - 844) < 0.6 and
-          bg['img']['naturalW'] > 0 and bg['img']['complete'], bg)
+          bg['img']['naturalW'] >= 400 and bg['img']['complete'], bg)
     check('composer: dark scrim + backdrop-filter blur(2px) over the photo',
           bg is not None and bg['scrim'] is not None and 'blur(2px)' in (bg['scrim']['bf'] or ''), bg['scrim'] if bg else None)
     check('composer: translucent sheet badge 🧭 콜럼버스(발견자) 체험 · 실제 저장 안 됨, editable place name prefilled 징검다리 물안개, 1-line memo placeholder, CTA 발견 등록해 보기 → / 다시 찍기',
@@ -296,6 +321,10 @@ with sync_playwright() as p:
     shot_composer = os.path.join(SHOTS, 'one-cut-ob-composer.png')
     page.screenshot(path=shot_composer)
     res['shots']['composer'] = shot_composer
+    if TAG == 'live':
+        shot_real_composer = os.path.join(SHOTS, 'one-cut-real-composer.png')
+        page.screenshot(path=shot_real_composer)
+        res['shots']['real_composer'] = shot_real_composer
 
     # 편집 가능 확인 후 등록
     page.locator('#obTitle').fill('징검다리 물안개 체험')
@@ -326,7 +355,8 @@ with sync_playwright() as p:
           r1d['title'] == '콜럼버스 등록 완료!' and r1d['body'] == '이곳의 첫 발견자(콜럼버스)가 되셨어요!' and
           r1d['note'] == '체험용이라 실제 지도·DB에는 저장되지 않았어요.' and 'gradient' in r1d['cardBg'], r1d)
     check('Round 1 celebration: same photo gently blurred behind coral/gold card + prompt 그다음엔 예언자 등록을 알아볼까요? → 예언자 체험하기 → / 건너뛰고 지도 보기',
-          bgd is not None and bgd['img']['src'].startswith('data:image/svg+xml') and 'blur' in (bgd['img']['filter'] or '') and
+          bgd is not None and bgd['img']['tail'].endswith(SAMPLE_FILES['mist']) and 'blur' in (bgd['img']['filter'] or '') and
+          bgd['img']['naturalW'] >= 400 and
           r1d['prompt'] == '그다음엔 예언자 등록을 알아볼까요?' and r1d['primary'] == '예언자 체험하기 →' and r1d['secondary'] == '건너뛰고 지도 보기' and
           '징검다리 물안개 체험' in r1d['text'] and '새벽 물안개가 멋져요' in r1d['text'], {'bg': bgd, 'prompt': r1d['prompt']})
     check('Round 1 celebration: zero state writes (spots 10, xp 0, localStorage empty)',
@@ -345,14 +375,18 @@ with sync_playwright() as p:
       const sc = document.querySelector('#obOverlay [data-ob-step="r2-picker"]');
       const fi = document.getElementById('obFileInput'); const lb = document.querySelector('label.ob-upload');
       const samples = Array.from(document.querySelectorAll('.ob-sample')).map(b => ({key: b.dataset.key, label: b.querySelector('span').textContent,
-        src: (b.querySelector('img') || {}).src || '', ok: !!(b.querySelector('img') && b.querySelector('img').complete && b.querySelector('img').naturalWidth > 0)}));
+        src: ((b.querySelector('img') || {}).src || '').split('/').slice(-4).join('/'),
+        w: (b.querySelector('img') || {}).naturalWidth || 0,
+        ok: !!(b.querySelector('img') && b.querySelector('img').complete && b.querySelector('img').naturalWidth >= 400)}));
       const vf = document.querySelector('.ob-vf-img');
       return {text: sc.innerText.replace(/\\n/g, ' | '), stepTxt: document.querySelector('.ob-step').textContent,
               demo: document.querySelector('.ob-demo').textContent.trim(),
               guide: (document.querySelector('.ob-guide-tip') || {}).textContent || '',
               uploadLabel: lb ? lb.textContent : '', uploadFor: lb ? lb.getAttribute('for') : '',
               fileInput: fi ? {type: fi.type, accept: fi.accept} : null,
-              samples, vfOk: !!(vf && vf.complete && vf.naturalWidth > 0), link: (document.querySelector('.ob-link') || {}).textContent || ''};
+              samples, vfSrc: vf ? vf.src.split('/').slice(-4).join('/') : '', vfW: vf ? vf.naturalWidth : 0,
+              vfOk: !!(vf && vf.complete && vf.naturalWidth >= 400), link: (document.querySelector('.ob-link') || {}).textContent || '',
+              allImgs: (() => { const all = Array.from(document.images); return {total: all.length, broken: all.filter(i => !i.complete || i.naturalWidth === 0).map(i => i.src.slice(-80))}; })()};
     }""")
     check('Round 2 picker: top bar 2/2 · 🔮 예언자 체험 + 체험용 · 실제 저장 안 됨 + 건너뛰기, guide copy',
           pick['stepTxt'] == '2/2 · 🔮 예언자 체험' and pick['demo'] == '체험용 · 실제 저장 안 됨' and
@@ -360,15 +394,21 @@ with sync_playwright() as p:
     check('Round 2 picker: 📁 사진 불러오기 button wired to <input type="file" accept="image/*">',
           pick['uploadLabel'].strip() == '📁 사진 불러오기' and pick['uploadFor'] == 'obFileInput' and
           pick['fileInput'] is not None and pick['fileInput']['type'] == 'file' and 'image/*' in (pick['fileInput']['accept'] or ''), pick)
-    check('Round 2 picker: same 4 inline data-URL sample strip + atmospheric fallback viewfinder',
-          [s['label'] for s in pick['samples']] == ['외산공원 야경', '징검다리 물안개', '육교 노을', '동네 골목길'] and
-          all(s['src'].startswith('data:image/svg+xml') and s['ok'] for s in pick['samples']) and pick['vfOk'] and pick['link'] == '지도 먼저 둘러보기', pick['samples'])
+    check('Round 2 picker: same 4 photorealistic JPG sample strip + real alley backdrop assets/samples/sample-alley-night.jpg',
+          [s['label'] for s in pick['samples']] == SAMPLE_LABELS and
+          all(s['src'].endswith(SAMPLE_FILES[s['key']]) and s['ok'] and s['w'] >= 400 for s in pick['samples']) and
+          pick['vfOk'] and pick['vfSrc'].endswith(SAMPLE_FILES['alley']) and pick['vfW'] >= 400 and
+          pick['link'] == '지도 먼저 둘러보기' and len(pick['allImgs']['broken']) == 0, {'samples': pick['samples'], 'vf': pick['vfSrc'], 'imgs': pick['allImgs']})
     check('Round 2 picker: zero state writes (spots 10, xp 0, localStorage empty)',
           page.evaluate("() => Object.keys(localStorage).length === 0 && window.__dhk.state.spots.length === 10 && window.__dhk.state.xp === 0"))
     ob_overflow(page, 390, 'Round 2 picker 390×844')
     shot_pick = os.path.join(SHOTS, 'one-cut-ob-prophet-picker.png')
     page.screenshot(path=shot_pick)
     res['shots']['prophet_picker'] = shot_pick
+    if TAG == 'live':
+        shot_real_prophet = os.path.join(SHOTS, 'one-cut-real-prophet.png')
+        page.screenshot(path=shot_real_prophet)
+        res['shots']['real_prophet'] = shot_real_prophet
 
     page.set_viewport_size({'width': 360, 'height': 780})
     page.wait_for_timeout(350)
@@ -391,9 +431,9 @@ with sync_playwright() as p:
               stepTxt: document.querySelector('.ob-step').textContent};
     }""")
     bg2 = ob_bg_check(page)
-    check('Round 2 composer: identical full-screen photo background + 🔮 예언자(찜) 체험 badge + 예언 등록해 보기 →',
-          bg2 is not None and bg2['img']['objectFit'] == 'cover' and bg2['img']['src'].startswith('data:image/svg+xml') and
-          abs(bg2['img']['w'] - 390) < 0.6 and abs(bg2['img']['h'] - 844) < 0.6 and bg2['img']['naturalW'] > 0 and
+    check('Round 2 composer: identical full-screen photo background (assets/samples/sample-overpass-sunset.jpg) + 🔮 예언자(찜) 체험 badge + 예언 등록해 보기 →',
+          bg2 is not None and bg2['img']['objectFit'] == 'cover' and bg2['img']['tail'].endswith(SAMPLE_FILES['bridge']) and
+          abs(bg2['img']['w'] - 390) < 0.6 and abs(bg2['img']['h'] - 844) < 0.6 and bg2['img']['naturalW'] >= 400 and
           comp2['badge'] == '🔮 예언자(찜) 체험' and comp2['notSaved'] == '실제 저장 안 됨' and comp2['titleVal'] == '육교 노을' and
           comp2['submit'] == '예언 등록해 보기 →' and comp2['stepTxt'] == '2/2 · 🔮 예언자 체험' and '다시 고르기' in comp2['text'], comp2)
     page.locator('#obMemo').fill('노을이 예뻐 보여요')
@@ -503,9 +543,9 @@ with sync_playwright() as p:
     sh = page.evaluate("""() => ({title: (document.getElementById('obTitle') || {}).value || '',
       badge: (document.querySelector('.ob-role-badge') || {}).textContent || ''})""")
     shbg = ob_bg_check(page)
-    check('replay: splash 건너뛰기 + big white shutter → composer with default photo & place name 우리 동네 숨은 명소',
+    check('replay: splash 건너뛰기 + big white shutter → composer with default photo assets/samples/sample-park-night.jpg & place name 우리 동네 숨은 명소',
           sh['title'] == '우리 동네 숨은 명소' and sh['badge'] == '🧭 콜럼버스(발견자) 체험' and shbg is not None and
-          shbg['img']['src'].startswith('data:image/svg+xml') and shbg['img']['objectFit'] == 'cover', sh)
+          shbg['img']['tail'].endswith(SAMPLE_FILES['park']) and shbg['img']['objectFit'] == 'cover' and shbg['img']['naturalW'] >= 400, sh)
     page.locator('[data-action="ob-submit"]').click()
     wait_step(page, 'r1-done', timeout=3000)
     page.locator('[data-action="ob-to-prophet"]').click()
