@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 동네 한 컷 · one-cut 실제 지도(+1분 튜토리얼) 웹앱 배포 스크립트
+# 동네 한 컷 · one-cut 실제 지도(+2라운드 감성 온보딩) 웹앱 배포 스크립트
 # 전제: nowave1004/one-cut 저장소가 PUBLIC으로 있고 main 브랜치가 푸시되어 있을 것.
 # 사용: bash tools/deploy.sh
 set -u
@@ -33,5 +33,5 @@ for i in $(seq 1 40); do
   sleep 12
 done
 
-echo "== 4) live verify (Playwright 390x844 — tutorial + regression) =="
+echo "== 4) live verify (Playwright 390x844 — onboarding + regression) =="
 python3 tools/verify_live.py "$URL" /workspace/downloads live

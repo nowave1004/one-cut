@@ -1,20 +1,21 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""동네 한 컷 · 실제 지도 + 단계별 튜토리얼 모바일(390x844) 라이브/로컬 검증 스크립트.
+"""동네 한 컷 · 실제 지도 + 2라운드 감성 온보딩 모바일(390x844) 라이브/로컬 검증 스크립트.
 
   python3 tools/verify_live.py https://nowave1004.github.io/one-cut/ /workspace/downloads live
 
 검증 범위
-  A. 첫 방문 튜토리얼(웰컴 → STEP 1/5 → 2/5 → 3/5 → 4/5 → 5/5 → 완료 → 자유롭게 둘러보기)
-     · 실탭으로 전체 통과, 코치 바와 하이라이트 링이 타깃을 가리지 않는지 기하 검사
-     · 390×844 / 360×780 가로 넘침 0
-     · 새로고침 후 웰컴 미노출, '? 튜토리얼' 재시작(리플레이) 전체 통과, 코치 '건너뛰기' 동작
-  B. 첫 방문 웰컴 '건너뛰기' 동작 + 새로고침 후 미노출
-  C. 기존 핵심 메커니즘 회귀 26종 (잠긴 핀 구경, 공감, 콜럼버스 +50, 개척 +30, Lv.2 안개, 출발 동네, 예언 꽂기, 나·루터 4컷)
-     + 🔒 배지/라벨 겹침 0 기하 검사 + 360×780 / 390×844 넘침 0 + OSM 타일 4/4
-  전체 콘솔/페이지/요청 오류 0
+  A. 첫 방문 2라운드 감성 온보딩 (샌드박스 · 무저장)
+     1) 로딩 스플래시(2.2초 자동 전환) → 2) 1라운드 콜럼버스 카메라(샘플 스트립 4종·셔터)
+     → 3) 배경 사진 작성 시트 → 4) 콜럼버스 등록 완료! + 예언자 체험하기 →
+     5) 2라운드 예언자 사진 불러오기/샘플 → 작성 → 예언자 등록 완료! → 깨끗한 지도에서 시작하기
+     · 매 단계 스팟 10·XP 0·localStorage 무변경 확인, 완료 후 dhk2:obDone='1' + OSM 타일 4/4
+     · 새로고침 후 스플래시 미노출, 헤더 '? 체험' 리플레이(탭 스킵·셔터·실제 파일 불러오기·건너뛰기)
+  B. 기존 핵심 메커니즘 회귀 + 리플레이 진행 보존
+     (잠긴 핀 구경, 공감 +1, 콜럼버스 +50, 개척 +30, Lv.2 안개, 출발 동네, 예언 꽂기, 나·루터 4컷,
+      🔒 배지·라벨 겹침 0, 390×844·360×780 가로 넘침 0, 콘솔/페이지/요청 오류 0)
 """
-import json, os, sys
+import json, os, sys, time
 from playwright.sync_api import sync_playwright
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else 'https://nowave1004.github.io/one-cut/'
@@ -30,93 +31,79 @@ def check(name, ok, detail=''):
         res['pass'] += 1
     else:
         res['fail'] += 1
-    print(('PASS ' if ok else 'FAIL ') + name + ((' — ' + str(detail)) if detail else ''), flush=True)
+    print(('PASS ' if ok else 'FAIL ') + name + ((' — ' + str(detail)[:400]) if detail != '' else ''), flush=True)
 
 
 def overlap(a, b, gap=0):
-    """a, b: {l,t,r,b}. True when they intersect after shrinking b by gap."""
     return (a['l'] < b['r'] - gap and b['l'] < a['r'] - gap and
             a['t'] < b['b'] - gap and b['t'] < a['b'] - gap)
 
 
-def elem_rect(page, sel):
-    return page.evaluate("""(sel) => {
-      const e = document.querySelector(sel); if (!e) return null;
-      const r = e.getBoundingClientRect();
-      if (r.width <= 0 || r.height <= 0) return null;
-      return {l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height};
-    }""", sel)
+def wait_step(page, step, timeout=8000):
+    page.wait_for_selector('#obOverlay:not([hidden]) [data-ob-step="%s"]' % step, timeout=timeout)
 
 
-def tut_geom(page):
+def ob_step(page):
     return page.evaluate("""() => {
-      const r = document.getElementById('tutRing'); const b = document.getElementById('tutCoach');
-      const rr = (r && !r.hidden) ? r.getBoundingClientRect() : null;
-      const br = (b && !b.hidden) ? b.getBoundingClientRect() : null;
-      return {
-        ring: rr ? {l: rr.left, t: rr.top, r: rr.right, b: rr.bottom, w: rr.width, h: rr.height} : null,
-        bar: br ? {l: br.left, t: br.top, r: br.right, b: br.bottom, h: br.height} : null,
-        coach: (b && !b.hidden) ? b.innerText.replace(/\\n/g, ' | ') : '',
-        barTop: b ? b.style.top : '', barBottom: b ? b.style.bottom : '',
-        innerW: window.innerWidth, innerH: window.innerHeight,
-        scrollW: document.documentElement.scrollWidth, bodyScrollW: document.body.scrollWidth
-      };
+      const root = document.getElementById('obOverlay');
+      if (!root || root.hidden) return {hidden: true, step: null, text: ''};
+      const sc = root.querySelector('[data-ob-step]');
+      return {hidden: false, step: sc ? sc.getAttribute('data-ob-step') : null,
+              text: sc ? sc.innerText.replace(/\\n/g, ' | ') : ''};
     }""")
 
 
-def wait_coach(page, needle, timeout=10000):
-    page.wait_for_function(
-        "(n) => { const b = document.getElementById('tutCoach'); return b && !b.hidden && b.innerText.indexOf(n) !== -1; }",
-        arg=needle, timeout=timeout)
-    page.wait_for_timeout(140)
+def ob_overflow(page, w, label):
+    g = page.evaluate("""() => ({iw: window.innerWidth, sw: document.documentElement.scrollWidth,
+      bsw: document.body.scrollWidth})""")
+    check(label + ' — zero horizontal overflow at %dpx' % w, g['sw'] <= w and g['bsw'] <= w, g)
 
 
-def ring_on(page, sel, pad, label, timeout=2.5):
-    """링이 타깃을 감싸고(여유 pad±3.5px) 코치 바가 타깃·링을 가리지 않는지 검사.
-    시트 슬라이드 애니메이션 등으로 타깃이 움직이는 동안은 최대 timeout초까지 안정될 때까지 기다린다."""
-    import time
-    t0 = time.time()
-    tgt = g = None
-    while True:
-        tgt = elem_rect(page, sel)
-        g = tut_geom(page)
-        if tgt is not None and g['ring'] is not None:
-            r = g['ring']
-            mx = max(abs((tgt['l'] - r['l']) - pad), abs((r['r'] - tgt['r']) - pad),
-                     abs((tgt['t'] - r['t']) - pad), abs((r['b'] - tgt['b']) - pad))
-            if mx <= 3.5:
-                break
-        if time.time() - t0 > timeout:
-            break
-        page.wait_for_timeout(120)
-    ok_tgt = tgt is not None and g['ring'] is not None
-    detail = {'target': tgt, 'ring': g['ring'], 'bar': g['bar']}
-    if ok_tgt:
-        r = g['ring']
-        dl = abs((tgt['l'] - r['l']) - pad)
-        dr = abs((r['r'] - tgt['r']) - pad)
-        dt = abs((tgt['t'] - r['t']) - pad)
-        db = abs((r['b'] - tgt['b']) - pad)
-        ok_ring = max(dl, dr, dt, db) <= 3.5
-        detail['ring_delta'] = [round(dl, 1), round(dr, 1), round(dt, 1), round(db, 1)]
-    else:
-        ok_ring = False
-    ok_bar = True
-    if g['bar'] is not None and tgt is not None:
-        ok_bar = not overlap(g['bar'], tgt, gap=1) and not overlap(g['bar'], g['ring'] or tgt)
-    ok_in = True
-    if g['bar'] is not None:
-        ok_in = g['bar']['l'] >= -0.5 and g['bar']['r'] <= g['innerW'] + 0.5 and g['bar']['t'] >= -0.5 and g['bar']['b'] <= g['innerH'] + 0.5
-    check(label + ' — ring wraps target (pad %spx)' % pad, ok_tgt and ok_ring, detail)
-    check(label + ' — coach bar does not cover target, stays in viewport', ok_bar and ok_in,
-          {'bar': g['bar'], 'target': tgt, 'innerW': g['innerW'], 'innerH': g['innerH']})
-    return g
+def ob_top_fit(page, w, label):
+    g = page.evaluate("""() => {
+      const top = document.querySelector('#obOverlay .ob-top');
+      if (!top) return null;
+      const r = Array.from(top.children).map(e => { const b = e.getBoundingClientRect(); return {c: e.className, l: b.left, r: b.right, t: b.top, b: b.bottom}; });
+      return {kids: r, sw: top.scrollWidth, cw: top.clientWidth, iw: window.innerWidth};
+    }""")
+    ok = g is not None and g['sw'] <= g['cw'] + 0.5
+    if ok:
+        for k in g['kids']:
+            if k['l'] < -0.5 or k['r'] > w + 0.5:
+                ok = False
+        for a, b in zip(g['kids'], g['kids'][1:]):
+            if not (a['r'] <= b['l'] + 0.5):
+                ok = False
+    check(label + ' — top bar (step + 체험용 배지 + 건너뛰기) fits without overlap', ok, g)
 
 
-def no_overflow(page, w, label):
-    g = tut_geom(page)
-    check(label + ' — zero horizontal overflow at %dpx' % w,
-          g['scrollW'] <= w and g['bodyScrollW'] <= w, {'scrollW': g['scrollW'], 'bodyScrollW': g['bodyScrollW'], 'innerW': g['innerW']})
+def ob_state(page):
+    return page.evaluate("""() => {
+      const s = window.__dhk.state;
+      return {open: !!document.getElementById('obOverlay') && !document.getElementById('obOverlay').hidden,
+              done: localStorage.getItem('dhk2:obDone'), keys: Object.keys(localStorage).sort(),
+              spots: s.spots.length, xp: s.xp, unlocked: s.unlocked.slice(),
+              mySpots: s.spots.filter(x => x.myRole).length,
+              pins: document.querySelectorAll('.dhk-pin').length,
+              active: window.__dhk.ob.active, step: window.__dhk.ob.step};
+    }""")
+
+
+def ob_bg_check(page):
+    return page.evaluate("""() => {
+      const bg = document.querySelector('.ob-photo-bg');
+      const img = document.querySelector('.ob-bg-img') || document.querySelector('.ob-photo-bg img');
+      const scrim = document.querySelector('.ob-photo-scrim');
+      if (!bg || !img) return null;
+      const br = bg.getBoundingClientRect(); const ir = img.getBoundingClientRect();
+      const cs = getComputedStyle(img); const ss = scrim ? getComputedStyle(scrim) : null;
+      return {bg: {l: br.left, t: br.top, w: br.width, h: br.height},
+              img: {l: ir.left, t: ir.top, w: ir.width, h: ir.height, src: img.src.slice(0, 48),
+                    naturalW: img.naturalWidth, naturalH: img.naturalHeight,
+                    objectFit: cs.objectFit, filter: cs.filter, complete: img.complete},
+              scrim: ss ? {bf: ss.backdropFilter || ss.webkitBackdropFilter || ''} : null,
+              iw: window.innerWidth, ih: window.innerHeight};
+    }""")
 
 
 def map_tiles(page):
@@ -135,7 +122,6 @@ def wait_tiles(page):
 
 
 def lock_label_clear(page):
-    """잠긴 핀의 🔒 배지가 핀 라벨(한글)과 겹치지 않는지 기하 검사."""
     return page.evaluate("""() => {
       const out = [];
       document.querySelectorAll('.dhk-pin.is-locked').forEach(pin => {
@@ -145,9 +131,7 @@ def lock_label_clear(page):
         const labelVisible = getComputedStyle(lab).display !== 'none' && br.width > 0;
         const hit = labelVisible && lr.width > 0 &&
           (lr.left < br.right && br.left < lr.right && lr.top < br.bottom && br.top < lr.bottom);
-        out.push({spot: pin.getAttribute('data-spot'), lab: lab.textContent, hit: !!hit,
-                  lock: [Math.round(lr.left), Math.round(lr.top), Math.round(lr.right), Math.round(lr.bottom)],
-                  label: [Math.round(br.left), Math.round(br.top), Math.round(br.right), Math.round(br.bottom)]});
+        out.push({spot: pin.getAttribute('data-spot'), lab: lab.textContent, hit: !!hit});
       });
       return out;
     }""")
@@ -164,7 +148,7 @@ with sync_playwright() as p:
         _kw['executable_path'] = _exe
     browser = p.chromium.launch(**_kw)
 
-    console_errors, page_errors, failed_reqs, bad_resps = [], [], [], []
+    console_errors, page_errors, failed_reqs, bad_resps, req_urls = [], [], [], [], []
 
     def new_ctx(viewport=(390, 844), preset_done=False):
         ctx = browser.new_context(
@@ -173,10 +157,11 @@ with sync_playwright() as p:
             user_agent='Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36'
         )
         if preset_done:
-            ctx.add_init_script("try { localStorage.setItem('dhk2:tutDone', '1'); } catch (e) {}")
+            ctx.add_init_script("try { localStorage.setItem('dhk2:obDone', '1'); } catch (e) {}")
         page = ctx.new_page()
         page.on('console', lambda m: console_errors.append(m.text) if m.type == 'error' else None)
         page.on('pageerror', lambda e: page_errors.append(str(e)))
+        page.on('request', lambda r: req_urls.append(r.url))
         page.on('requestfailed', lambda r: failed_reqs.append({'url': r.url, 'err': (r.failure or '')}))
         page.on('response', lambda r: bad_resps.append({'url': r.url, 'status': r.status}) if r.status >= 400 else None)
         return ctx, page
@@ -184,290 +169,402 @@ with sync_playwright() as p:
     os.makedirs(SHOTS, exist_ok=True)
 
     # =====================================================================
-    # PART A — 첫 방문: 웰컴 → 5단계 실탭 완주 → 완료 → 새로고침 → 재시작 → 건너뛰기
+    # PART A — 첫 방문: 스플래시 → 1라운드 → 2라운드 → 깨끗한 지도 (무저장)
     # =====================================================================
     ctx, page = new_ctx()
-    page.goto(BASE, wait_until='load', timeout=60000)
+    req_urls.clear()
+    page.goto(BASE, wait_until='domcontentloaded', timeout=60000)
+    page.wait_for_selector('#obOverlay:not([hidden]) .ob-splash', timeout=8000)
+    t_splash = time.time()
+    page.wait_for_timeout(120)
+
+    sp = page.evaluate("""() => {
+      const sc = document.querySelector('#obOverlay .ob-splash');
+      const cs = getComputedStyle(sc);
+      const bar = document.querySelector('.ob-splash-load i');
+      const bs = bar ? getComputedStyle(bar) : null;
+      return {text: sc.innerText.replace(/\\n/g, ' | '),
+              bg: cs.backgroundImage,
+              compass: (document.querySelector('.ob-compass') || {}).textContent || '',
+              title: (document.querySelector('.ob-splash-title') || {}).textContent || '',
+              tag: (document.querySelector('.ob-splash-tag') || {}).textContent || '',
+              sub: (document.querySelector('.ob-splash-sub') || {}).textContent || '',
+              hint: (document.querySelector('.ob-splash-hint') || {}).textContent || '',
+              skip: (document.querySelector('.ob-splash .ob-splash-skip') || {}).textContent || '',
+              barAnim: bs ? bs.animationName : '', barDur: bs ? bs.animationDuration : '',
+              old: ['tutRing', 'tutCoach', 'tutWelcomeRoot', 'tutFinishRoot', 'tutOverlay'].map(id => !!document.getElementById(id)),
+              oldPills: document.querySelectorAll('.tut-pill').length,
+              obDone: localStorage.getItem('dhk2:obDone'), nKeys: Object.keys(localStorage).length};
+    }""")
+    check('first visit: full-screen splash shown, old tutorial DOM completely removed',
+          all(not x for x in sp['old']) and sp['oldPills'] == 0 and sp['obDone'] is None and sp['nKeys'] == 0, sp)
+    check('splash copy: 동네 한 컷 · 동네의 콜럼버스가 되어 보세요! · rotating subtitle · 탭해서 바로 시작 · 건너뛰기',
+          sp['title'] == '동네 한 컷' and sp['tag'] == '동네의 콜럼버스가 되어 보세요!' and
+          sp['sub'] == '광고 없는 진짜 우리 동네 순간 · 직찍으로 남기는 내 기록' and sp['hint'] == '탭해서 바로 시작' and
+          sp['compass'].strip() == '🧭' and sp['skip'].strip() == '건너뛰기', sp)
+    check('splash deep navy→midnight gradient + 2.2s progress bar animation',
+          'rgb(31, 42, 68)' in sp['bg'] and 'rgb(19, 27, 46)' in sp['bg'] and 'obLoad' in sp['barAnim'] and sp['barDur'] in ('2.2s', '2.20s'), {'bg': sp['bg'][:160], 'anim': sp['barAnim'], 'dur': sp['barDur']})
+    ob_overflow(page, 390, 'splash 390×844')
+    shot_splash = os.path.join(SHOTS, 'one-cut-ob-splash.png')
+    page.screenshot(path=shot_splash)
+    res['shots']['splash'] = shot_splash
+    check('splash consumes no real state writes (spots 10, xp 0, localStorage empty)',
+          sp['nKeys'] == 0 and page.evaluate("() => window.__dhk.state.spots.length === 10 && window.__dhk.state.xp === 0 && window.__dhk.ob.splashTimer !== null"))
+
+    # 자동 전환 (2.2초) — 아무 입력 없이 r1-camera로
+    wait_step(page, 'r1-camera', timeout=6000)
+    auto_elapsed = time.time() - t_splash
+    check('splash auto-advances to Round 1 camera after ~2.2s (no input)',
+          1.0 <= auto_elapsed <= 4.5 and page.evaluate("() => window.__dhk.ob.splashTimer === null"), {'elapsed': round(auto_elapsed, 2)})
+
+    page.wait_for_timeout(250)
+    cam = page.evaluate("""() => {
+      const sc = document.querySelector('#obOverlay [data-ob-step="r1-camera"]');
+      const samples = Array.from(document.querySelectorAll('.ob-sample')).map(b => ({
+        key: b.dataset.key, label: b.querySelector('span').textContent,
+        src: (b.querySelector('img') || {}).src || '', ok: !!(b.querySelector('img') && b.querySelector('img').complete && b.querySelector('img').naturalWidth > 0)}));
+      const vf = document.querySelector('.ob-vf-img');
+      const video = document.getElementById('obVideo');
+      const sh = document.querySelector('.ob-shutter'); const shr = sh ? sh.getBoundingClientRect() : null;
+      return {text: sc.innerText.replace(/\\n/g, ' | '),
+              stepTxt: document.querySelector('.ob-step').textContent,
+              demo: document.querySelector('.ob-demo').textContent.trim(),
+              samples, vfSrc: vf ? vf.src.slice(0, 32) : '', vfOk: !!(vf && vf.complete && vf.naturalWidth > 0),
+              videoHidden: video ? video.hidden : null,
+              shutter: shr ? {l: shr.left, r: shr.right, t: shr.top, b: shr.bottom, w: shr.width} : null,
+              link: (document.querySelector('.ob-link') || {}).textContent || '',
+              guide: (document.querySelector('.ob-guide-tip') || {}).textContent || ''};
+    }""")
+    check('Round 1 camera: top bar 1/2 · 🧭 콜럼버스 체험 + 체험용 · 실제 저장 안 됨 + 건너뛰기',
+          cam['stepTxt'] == '1/2 · 🧭 콜럼버스 체험' and cam['demo'] == '체험용 · 실제 저장 안 됨' and '건너뛰기' in cam['text'], {'step': cam['stepTxt'], 'demo': cam['demo']})
+    check('Round 1 viewfinder: guide copy + styled atmospheric fallback loaded (no broken black box)',
+          cam['guide'] == '눈앞의 동네 순간을 담아 보세요' and cam['vfOk'] and cam['vfSrc'].startswith('data:image/svg+xml'), {'guide': cam['guide'], 'vf': cam['vfSrc'], 'videoHidden': cam['videoHidden']})
+    check('Round 1 sample photo strip: 4 inline data-URL scenes (외산공원 야경 / 징검다리 물안개 / 육교 노을 / 동네 골목길)',
+          [s['label'] for s in cam['samples']] == ['외산공원 야경', '징검다리 물안개', '육교 노을', '동네 골목길'] and
+          all(s['src'].startswith('data:image/svg+xml') and s['ok'] for s in cam['samples']), cam['samples'])
+    check('Round 1: big white shutter button + 지도 먼저 둘러보기 link',
+          cam['shutter'] is not None and 60 <= cam['shutter']['w'] <= 76 and cam['shutter']['b'] <= 844 and cam['link'] == '지도 먼저 둘러보기', cam['shutter'])
+    check('Round 1: still zero state writes (spots 10, xp 0, obDone none)',
+          page.evaluate("() => !localStorage.getItem('dhk2:obDone') && Object.keys(localStorage).length === 0 && window.__dhk.state.spots.length === 10 && window.__dhk.state.xp === 0"))
+    ob_overflow(page, 390, 'Round 1 camera 390×844')
+    shot_camera = os.path.join(SHOTS, 'one-cut-ob-camera.png')
+    page.screenshot(path=shot_camera)
+    res['shots']['camera'] = shot_camera
+
+    # 360×780 좁은 화면 점검
+    page.set_viewport_size({'width': 360, 'height': 780})
+    page.wait_for_timeout(350)
+    ob_overflow(page, 360, 'Round 1 camera 360×780')
+    ob_top_fit(page, 360, 'Round 1 camera 360×780')
+    page.set_viewport_size({'width': 390, 'height': 844})
+    page.wait_for_timeout(300)
+
+    sample_srcs = page.evaluate("() => Object.fromEntries(Array.from(document.querySelectorAll('.ob-sample')).map(b => [b.dataset.key, b.querySelector('img').src]))")
+    page.locator('.ob-sample[data-key="mist"]').click()
+    wait_step(page, 'r1-compose', timeout=4000)
+    page.wait_for_timeout(420)
+
+    comp = page.evaluate("""() => {
+      const sc = document.querySelector('#obOverlay [data-ob-step="r1-compose"]');
+      const title = document.getElementById('obTitle'); const memo = document.getElementById('obMemo');
+      const sheet = document.querySelector('.ob-sheet'); const sr = sheet ? sheet.getBoundingClientRect() : null;
+      return {text: sc.innerText.replace(/\\n/g, ' | '), stepTxt: document.querySelector('.ob-step').textContent,
+              demo: document.querySelector('.ob-demo').textContent.trim(),
+              badge: (document.querySelector('.ob-role-badge') || {}).textContent || '',
+              notSaved: (document.querySelector('.ob-not-saved') || {}).textContent || '',
+              titleVal: title ? title.value : null, memoPh: memo ? memo.placeholder : null,
+              submit: (document.querySelector('[data-action="ob-submit"]') || {}).textContent || '',
+              back: (document.querySelector('.ob-textbtn') || {}).textContent || '',
+              sheet: sr ? {l: sr.left, r: sr.right, t: sr.top, b: sr.bottom, w: sr.width, h: sr.height} : null};
+    }""")
+    bg = ob_bg_check(page)
+    check('composer: selected photo fills FULL SCREEN background (inset 0, object-fit cover, same exact sample)',
+          bg is not None and bg['img']['objectFit'] == 'cover' and bg['img']['src'].startswith('data:image/svg+xml') and
+          abs(bg['img']['l']) < 0.6 and abs(bg['img']['t']) < 0.6 and abs(bg['img']['w'] - 390) < 0.6 and abs(bg['img']['h'] - 844) < 0.6 and
+          bg['img']['naturalW'] > 0 and bg['img']['complete'], bg)
+    check('composer: dark scrim + backdrop-filter blur(2px) over the photo',
+          bg is not None and bg['scrim'] is not None and 'blur(2px)' in (bg['scrim']['bf'] or ''), bg['scrim'] if bg else None)
+    check('composer: translucent sheet badge 🧭 콜럼버스(발견자) 체험 · 실제 저장 안 됨, editable place name prefilled 징검다리 물안개, 1-line memo placeholder, CTA 발견 등록해 보기 → / 다시 찍기',
+          comp['badge'] == '🧭 콜럼버스(발견자) 체험' and comp['notSaved'] == '실제 저장 안 됨' and comp['titleVal'] == '징검다리 물안개' and
+          comp['memoPh'] == '지금 본 순간을 한 줄로 남겨 보세요' and comp['submit'] == '발견 등록해 보기 →' and comp['back'] == '다시 찍기' and
+          comp['stepTxt'] == '1/2 · 🧭 콜럼버스 체험' and comp['demo'] == '체험용 · 실제 저장 안 됨', comp)
+    check('composer: floating sheet sits low over photo (photo clearly visible above, sheet inside viewport)',
+          comp['sheet'] is not None and comp['sheet']['l'] >= 0 and comp['sheet']['r'] <= 390 and comp['sheet']['b'] <= 844 and comp['sheet']['t'] >= 280, comp['sheet'])
+    check('composer: zero state writes (spots 10, xp 0, localStorage empty)',
+          page.evaluate("() => Object.keys(localStorage).length === 0 && window.__dhk.state.spots.length === 10 && window.__dhk.state.xp === 0"))
+    ob_overflow(page, 390, 'Round 1 composer 390×844')
+    shot_composer = os.path.join(SHOTS, 'one-cut-ob-composer.png')
+    page.screenshot(path=shot_composer)
+    res['shots']['composer'] = shot_composer
+
+    # 편집 가능 확인 후 등록
+    page.locator('#obTitle').fill('징검다리 물안개 체험')
+    page.locator('#obMemo').fill('새벽 물안개가 멋져요')
+    page.locator('[data-action="ob-submit"]').click()
+    wait_step(page, 'r1-done', timeout=4000)
+    page.wait_for_timeout(700)
+
+    r1d = page.evaluate("""() => {
+      const sc = document.querySelector('#obOverlay [data-ob-step="r1-done"]');
+      const stamp = document.querySelector('.ob-stamp'); const card = document.querySelector('.ob-done-card');
+      const ss = stamp ? getComputedStyle(stamp) : null; const cs = card ? getComputedStyle(card) : null;
+      return {text: sc.innerText.replace(/\\n/g, ' | '), stepTxt: document.querySelector('.ob-step').textContent,
+              demo: document.querySelector('.ob-demo').textContent.trim(),
+              stamp: stamp ? stamp.textContent : '', stampAnim: ss ? ss.animationName : '',
+              cardBg: cs ? cs.backgroundImage : '',
+              icon: (document.querySelector('.ob-done-ico') || {}).textContent || '',
+              title: (document.querySelector('.ob-done-title') || {}).textContent || '',
+              body: (document.querySelector('.ob-done-body') || {}).textContent || '',
+              note: (document.querySelector('.ob-done-note') || {}).textContent || '',
+              prompt: (document.querySelector('.ob-prompt') || {}).textContent || '',
+              primary: (document.querySelector('.ob-primary') || {}).textContent || '',
+              secondary: (document.querySelector('.ob-secondary') || {}).textContent || ''};
+    }""")
+    bgd = ob_bg_check(page)
+    check('Round 1 celebration: spring stamp 발견 완료! + 🧭 콜럼버스 등록 완료! + first discoverer copy + sandbox note',
+          r1d['stamp'] == '발견 완료!' and 'obStampIn' in r1d['stampAnim'] and r1d['icon'].strip() == '🧭' and
+          r1d['title'] == '콜럼버스 등록 완료!' and r1d['body'] == '이곳의 첫 발견자(콜럼버스)가 되셨어요!' and
+          r1d['note'] == '체험용이라 실제 지도·DB에는 저장되지 않았어요.' and 'gradient' in r1d['cardBg'], r1d)
+    check('Round 1 celebration: same photo gently blurred behind coral/gold card + prompt 그다음엔 예언자 등록을 알아볼까요? → 예언자 체험하기 → / 건너뛰고 지도 보기',
+          bgd is not None and bgd['img']['src'].startswith('data:image/svg+xml') and 'blur' in (bgd['img']['filter'] or '') and
+          r1d['prompt'] == '그다음엔 예언자 등록을 알아볼까요?' and r1d['primary'] == '예언자 체험하기 →' and r1d['secondary'] == '건너뛰고 지도 보기' and
+          '징검다리 물안개 체험' in r1d['text'] and '새벽 물안개가 멋져요' in r1d['text'], {'bg': bgd, 'prompt': r1d['prompt']})
+    check('Round 1 celebration: zero state writes (spots 10, xp 0, localStorage empty)',
+          page.evaluate("() => Object.keys(localStorage).length === 0 && window.__dhk.state.spots.length === 10 && window.__dhk.state.xp === 0 && window.__dhk.state.spots.every(s => !s.myRole)"))
+    ob_overflow(page, 390, 'Round 1 celebration 390×844')
+    shot_col = os.path.join(SHOTS, 'one-cut-ob-columbus-done.png')
+    page.screenshot(path=shot_col)
+    res['shots']['columbus_done'] = shot_col
+
+    # 2라운드 진입
+    page.locator('[data-action="ob-to-prophet"]').click()
+    wait_step(page, 'r2-picker', timeout=4000)
+    page.wait_for_timeout(300)
+
+    pick = page.evaluate("""() => {
+      const sc = document.querySelector('#obOverlay [data-ob-step="r2-picker"]');
+      const fi = document.getElementById('obFileInput'); const lb = document.querySelector('label.ob-upload');
+      const samples = Array.from(document.querySelectorAll('.ob-sample')).map(b => ({key: b.dataset.key, label: b.querySelector('span').textContent,
+        src: (b.querySelector('img') || {}).src || '', ok: !!(b.querySelector('img') && b.querySelector('img').complete && b.querySelector('img').naturalWidth > 0)}));
+      const vf = document.querySelector('.ob-vf-img');
+      return {text: sc.innerText.replace(/\\n/g, ' | '), stepTxt: document.querySelector('.ob-step').textContent,
+              demo: document.querySelector('.ob-demo').textContent.trim(),
+              guide: (document.querySelector('.ob-guide-tip') || {}).textContent || '',
+              uploadLabel: lb ? lb.textContent : '', uploadFor: lb ? lb.getAttribute('for') : '',
+              fileInput: fi ? {type: fi.type, accept: fi.accept} : null,
+              samples, vfOk: !!(vf && vf.complete && vf.naturalWidth > 0), link: (document.querySelector('.ob-link') || {}).textContent || ''};
+    }""")
+    check('Round 2 picker: top bar 2/2 · 🔮 예언자 체험 + 체험용 · 실제 저장 안 됨 + 건너뛰기, guide copy',
+          pick['stepTxt'] == '2/2 · 🔮 예언자 체험' and pick['demo'] == '체험용 · 실제 저장 안 됨' and
+          pick['guide'] == '미리 찍어 둔 동네 사진을 불러와 찜해 보세요' and '건너뛰기' in pick['text'], pick)
+    check('Round 2 picker: 📁 사진 불러오기 button wired to <input type="file" accept="image/*">',
+          pick['uploadLabel'].strip() == '📁 사진 불러오기' and pick['uploadFor'] == 'obFileInput' and
+          pick['fileInput'] is not None and pick['fileInput']['type'] == 'file' and 'image/*' in (pick['fileInput']['accept'] or ''), pick)
+    check('Round 2 picker: same 4 inline data-URL sample strip + atmospheric fallback viewfinder',
+          [s['label'] for s in pick['samples']] == ['외산공원 야경', '징검다리 물안개', '육교 노을', '동네 골목길'] and
+          all(s['src'].startswith('data:image/svg+xml') and s['ok'] for s in pick['samples']) and pick['vfOk'] and pick['link'] == '지도 먼저 둘러보기', pick['samples'])
+    check('Round 2 picker: zero state writes (spots 10, xp 0, localStorage empty)',
+          page.evaluate("() => Object.keys(localStorage).length === 0 && window.__dhk.state.spots.length === 10 && window.__dhk.state.xp === 0"))
+    ob_overflow(page, 390, 'Round 2 picker 390×844')
+    shot_pick = os.path.join(SHOTS, 'one-cut-ob-prophet-picker.png')
+    page.screenshot(path=shot_pick)
+    res['shots']['prophet_picker'] = shot_pick
+
+    page.set_viewport_size({'width': 360, 'height': 780})
+    page.wait_for_timeout(350)
+    ob_overflow(page, 360, 'Round 2 picker 360×780')
+    ob_top_fit(page, 360, 'Round 2 picker 360×780')
+    page.set_viewport_size({'width': 390, 'height': 844})
+    page.wait_for_timeout(300)
+
+    # 2라운드 샘플 선택 → 작성 → 완료
+    page.locator('.ob-sample[data-key="bridge"]').click()
+    wait_step(page, 'r2-compose', timeout=4000)
+    page.wait_for_timeout(420)
+    comp2 = page.evaluate("""() => {
+      const sc = document.querySelector('#obOverlay [data-ob-step="r2-compose"]');
+      return {text: sc.innerText.replace(/\\n/g, ' | '),
+              badge: (document.querySelector('.ob-role-badge') || {}).textContent || '',
+              notSaved: (document.querySelector('.ob-not-saved') || {}).textContent || '',
+              titleVal: (document.getElementById('obTitle') || {}).value || '',
+              submit: (document.querySelector('[data-action="ob-submit"]') || {}).textContent || '',
+              stepTxt: document.querySelector('.ob-step').textContent};
+    }""")
+    bg2 = ob_bg_check(page)
+    check('Round 2 composer: identical full-screen photo background + 🔮 예언자(찜) 체험 badge + 예언 등록해 보기 →',
+          bg2 is not None and bg2['img']['objectFit'] == 'cover' and bg2['img']['src'].startswith('data:image/svg+xml') and
+          abs(bg2['img']['w'] - 390) < 0.6 and abs(bg2['img']['h'] - 844) < 0.6 and bg2['img']['naturalW'] > 0 and
+          comp2['badge'] == '🔮 예언자(찜) 체험' and comp2['notSaved'] == '실제 저장 안 됨' and comp2['titleVal'] == '육교 노을' and
+          comp2['submit'] == '예언 등록해 보기 →' and comp2['stepTxt'] == '2/2 · 🔮 예언자 체험' and '다시 고르기' in comp2['text'], comp2)
+    page.locator('#obMemo').fill('노을이 예뻐 보여요')
+    page.locator('[data-action="ob-submit"]').click()
+    wait_step(page, 'r2-done', timeout=4000)
+    page.wait_for_timeout(700)
+    r2d = page.evaluate("""() => {
+      const sc = document.querySelector('#obOverlay [data-ob-step="r2-done"]');
+      return {text: sc.innerText.replace(/\\n/g, ' | '), stamp: (document.querySelector('.ob-stamp') || {}).textContent || '',
+              icon: (document.querySelector('.ob-done-ico') || {}).textContent || '',
+              title: (document.querySelector('.ob-done-title') || {}).textContent || '',
+              body: (document.querySelector('.ob-done-body') || {}).textContent || '',
+              note: (document.querySelector('.ob-done-note') || {}).textContent || '',
+              primary: (document.querySelector('.ob-primary') || {}).textContent || '',
+              stepTxt: document.querySelector('.ob-step').textContent};
+    }""")
+    check('Round 2 celebration: 🔮 예언자 등록 완료! + 아직 안 가 본 곳… + sandbox note + 깨끗한 지도에서 시작하기 →',
+          r2d['title'] == '예언자 등록 완료!' and r2d['icon'].strip() == '🔮' and r2d['stamp'] == '찜 완료!' and
+          r2d['body'] == '아직 안 가 본 곳, 궁금한 장소를 먼저 찜하셨어요!' and r2d['note'] == '체험용이라 실제 지도·DB에는 저장되지 않았어요.' and
+          r2d['primary'] == '깨끗한 지도에서 시작하기 →' and r2d['stepTxt'] == '2/2 · 🔮 예언자 체험', r2d)
+    check('Round 2 celebration: still zero state writes before finishing (spots 10, xp 0, localStorage empty)',
+          page.evaluate("() => Object.keys(localStorage).length === 0 && window.__dhk.state.spots.length === 10 && window.__dhk.state.xp === 0 && window.__dhk.state.spots.every(s => !s.myRole)"))
+    page.screenshot(path=os.path.join(SHOTS, 'one-cut-ob-prophet-done.png'))
+
+    # 완료 → 깨끗한 지도
+    page.locator('[data-action="ob-finish"]').click()
+    page.wait_for_function("() => document.getElementById('obOverlay').hidden === true", timeout=4000)
     page.wait_for_selector('.leaflet-container', timeout=20000)
     wait_tiles(page)
-    page.wait_for_timeout(2100)
-
-    welcome = page.evaluate("""() => {
-      const root = document.getElementById('tutWelcomeRoot');
-      const card = root ? root.querySelector('.tut-welcome-card') : null;
-      return {visible: !!(root && !root.hidden && card), text: card ? card.innerText.replace(/\\n/g, ' | ') : '',
-              buttons: card ? Array.from(card.querySelectorAll('[data-action]')).map(b => b.getAttribute('data-action')) : [],
-              label: localStorage.getItem('dhk2:tutDone')};
+    page.wait_for_timeout(700)
+    after = page.evaluate("""() => {
+      const s = window.__dhk.state;
+      const ids = s.spots.map(x => x.id).sort().join(',');
+      const toast = document.getElementById('toastRoot');
+      return {done: localStorage.getItem('dhk2:obDone'), keys: Object.keys(localStorage).sort(),
+              spots: s.spots.length, ids, xp: s.xp, unlocked: s.unlocked.slice(), starter: s.starter,
+              mySpots: s.spots.filter(x => x.myRole).length, photoData: s.spots.filter(x => x.photoData).length,
+              bad: Object.values(s.badges).filter(Boolean).length, boosterUntil: s.boosterUntil,
+              pins: document.querySelectorAll('.dhk-pin').length, lockedPins: document.querySelectorAll('.dhk-pin.is-locked').length,
+              minePins: document.querySelectorAll('.dhk-pin.is-mine').length,
+              mapCls: document.getElementById('map').className,
+              overlayHidden: document.getElementById('obOverlay').hidden, overlayHtml: document.getElementById('obOverlay').innerHTML.length,
+              obLock: document.body.classList.contains('ob-lock'),
+              active: window.__dhk.ob.active, stream: window.__dhk.ob.stream,
+              toast: toast.innerText, toastShow: toast.classList.contains('show'),
+              spotsLS: localStorage.getItem('dhk2:spots'), xpLS: localStorage.getItem('dhk2:xp'),
+              sw: document.documentElement.scrollWidth};
     }""")
-    check('first visit: welcome card visible (no dhk2:tutDone)',
-          welcome['visible'] and '동네 한 컷 · 1분 체험' in welcome['text'] and '딱 5단계만 따라 눌러 보면 룰이 한 번에 익어요!' in welcome['text'] and
-          welcome['buttons'] == ['tut-start', 'tut-skip'] and welcome['label'] is None, welcome)
-    tiles0 = map_tiles(page)
-    check('OSM tiles 4/4 loaded under welcome card', tiles0['tileCount'] >= 4 and tiles0['loaded'] == tiles0['tileCount'] and tiles0['broken'] == 0, tiles0)
-    no_overflow(page, 390, 'tutorial welcome')
-    shot_welcome = os.path.join(SHOTS, 'one-cut-tut-welcome.png')
-    page.screenshot(path=shot_welcome)
-    res['shots']['welcome'] = shot_welcome
+    tiles = map_tiles(page)
+    check('깨끗한 지도에서 시작하기 → closes #obOverlay, saves dhk2:obDone=1, ONLY that key in localStorage',
+          after['done'] == '1' and after['keys'] == ['dhk2:obDone'] and after['overlayHidden'] and after['overlayHtml'] == 0 and
+          after['obLock'] is False and after['active'] is False and after['stream'] is None and
+          after['spotsLS'] is None and after['xpLS'] is None, after)
+    check('ZERO JUNK DATA: spots.length === 10 (exact seed ids), xp === 0, no myRole/photoData, badges off, 덕계동 only',
+          after['spots'] == 10 and after['ids'] == 'd1,d2,d3,d4,p1,p2,p3,s1,s2,s3' and after['xp'] == 0 and after['mySpots'] == 0 and
+          after['photoData'] == 0 and after['bad'] == 0 and after['boosterUntil'] == 0 and after['unlocked'] == ['deokgye'] and after['starter'] == 'deokgye', after)
+    check('clean real map render: 10 pins, 6 locked, no mine pins, 덕계 open / 평산·서창 locked, 390px no overflow',
+          after['pins'] == 10 and after['lockedPins'] == 6 and after['minePins'] == 0 and
+          'locked-deokgye' not in after['mapCls'] and 'locked-pyeongsan' in after['mapCls'] and 'locked-seochang' in after['mapCls'] and after['sw'] <= 390, after)
+    check('OSM tiles 4/4 loaded after entering clean map', tiles['tileCount'] >= 4 and tiles['loaded'] == tiles['tileCount'] and tiles['broken'] == 0, tiles)
+    check('warm toast: 🎉 체험 완료! 이제 진짜 첫 한 컷을 남겨 보세요!',
+          '🎉 체험 완료! 이제 진짜 첫 한 컷을 남겨 보세요!' in after['toast'] and after['toastShow'], after['toast'])
+    res['tiles'] = tiles
+    page.screenshot(path=os.path.join(SHOTS, 'one-cut-ob-clean-map.png'))
 
-    # 시작하기 → STEP 1/5
-    page.locator('#tutWelcomeRoot [data-action="tut-start"]').click()
-    wait_coach(page, 'STEP 1/5')
-    g = tut_geom(page)
-    check('시작하기 launches STEP 1/5 coach bar',
-          'STEP 1/5' in g['coach'] and '잠긴 동네 구경해 보기' in g['coach'] and '안개 친 평산동은 잠겨 있지만 구경은 OK!' in g['coach'] and
-          '건너뛰기' in g['coach'] and '다음' in g['coach'], g['coach'])
-    page.wait_for_timeout(900)  # panTo 완료 대기
-    ring_on(page, '.dhk-pin[data-spot="p1"] .pin-dot', 9, 'STEP 1/5 locked pin')
-    shot_step1 = os.path.join(SHOTS, 'one-cut-tut-step1.png')
-    page.screenshot(path=shot_step1)
-    res['shots']['step1'] = shot_step1
-
-    # 360×780 좁은 화면 점검 (STEP 1/5 상태)
-    page.set_viewport_size({'width': 360, 'height': 780})
-    page.wait_for_timeout(500)
-    no_overflow(page, 360, 'tutorial step1 (360×780)')
-    g360 = tut_geom(page)
-    ok_bar360 = g360['bar'] is not None and g360['bar']['l'] >= -0.5 and g360['bar']['r'] <= 360.5 and g360['bar']['b'] <= 780.5
-    tgt360 = elem_rect(page, '.dhk-pin[data-spot="p1"] .pin-dot')
-    ok_bar360 = ok_bar360 and tgt360 is not None and not overlap(g360['bar'], tgt360, gap=1)
-    check('tutorial coach bar fits 360×780 and avoids target', ok_bar360, {'bar': g360['bar'], 'target': tgt360})
-    page.set_viewport_size({'width': 390, 'height': 844})
-    page.wait_for_timeout(500)
-
-    # STEP 1: 잠긴 핀 탭 → 시트 안 잠금 배너 안내 → 닫기 → STEP 2/5 자동 진행
-    page.locator('.dhk-pin[data-spot="p1"] .pin-dot').click(force=True)
-    page.wait_for_selector('#sheetRoot .sheet', timeout=5000)
-    wait_coach(page, '보이시죠?')
-    ring_on(page, '#sheetRoot .lock-banner', 5, 'STEP 1/5 locked sheet banner')
-    page.locator('#sheetRoot .sheet-close').click()
-    wait_coach(page, 'STEP 2/5')
-    g = tut_geom(page)
-    check('STEP 1/5 → closing locked sheet advances to STEP 2/5',
-          "우리 동네 '예언' 공감하기" in g['coach'] and '이제 열린 덕계동!' in g['coach'] and '외산공원' in g['coach'], g['coach'])
-    page.wait_for_timeout(1000)  # auto-pan to d1
-    ring_on(page, '.dhk-pin[data-spot="d1"] .pin-dot', 9, 'STEP 2/5 외산공원 pin')
-
-    # STEP 2: d1 탭 → 공감 +1 → STEP 3/5 자동 진행
-    page.locator('.dhk-pin[data-spot="d1"] .pin-dot').click(force=True)
-    page.wait_for_selector('#sheetRoot [data-action="concede"]', timeout=5000)
-    wait_coach(page, '공감 +1')
-    ring_on(page, '#sheetRoot [data-action="concede"]', 5, 'STEP 2/5 공감 +1 button')
-    page.locator('#sheetRoot [data-action="concede"]').click()
-    wait_coach(page, 'STEP 3/5')
-    g = tut_geom(page)
-    check('STEP 2/5 → 공감 +1 opens quest and auto-advances to STEP 3/5',
-          '콜럼버스 1등 직찍 (+50 XP)' in g['coach'] and '콜럼버스 도전 (+50 XP)' in g['coach'], g['coach'])
-    ring_on(page, '#sheetRoot [data-action="open-columbus"]', 5, 'STEP 3/5 콜럼버스 도전 button')
-    page.wait_for_timeout(2600)  # 토스트가 사라진 뒤 깔끔한 스크린샷
-    ring_on(page, '#sheetRoot [data-action="open-columbus"]', 5, 'STEP 3/5 (clean screenshot state)')
-    shot_step3 = os.path.join(SHOTS, 'one-cut-tut-step3.png')
-    page.screenshot(path=shot_step3)
-    res['shots']['step3'] = shot_step3
-
-    # STEP 3: 콜럼버스 도전 → 샘플 → 등록 → +50 XP → STEP 4/5
-    page.locator('#sheetRoot [data-action="open-columbus"]').click()
-    page.wait_for_selector('#modalRoot .sample-btn', timeout=5000)
-    wait_coach(page, '테스트 샘플')
-    ring_on(page, '#modalRoot .sample-btn', 5, 'STEP 3/5 sample photo button')
-    page.locator('#modalRoot .sample-btn').first.click()
-    page.wait_for_timeout(400)
-    wait_coach(page, '콜럼버스 등록 (+50 XP)')
-    ring_on(page, '#modalRoot [data-action="confirm-photo"]', 5, 'STEP 3/5 confirm button')
-    page.locator('#modalRoot [data-action="confirm-photo"]').click()
-    wait_coach(page, 'STEP 4/5')
-    xp1 = page.evaluate("() => window.__dhk.state.xp")
-    g = tut_geom(page)
-    check('STEP 3/5 → Columbus capture +50 XP → auto STEP 4/5',
-          xp1 == 50 and '개척 직찍으로 Lv.2 달성!' in g['coach'] and '걷다가 발견한 곳을 바로 찍으면 개척자(+30 XP)!' in g['coach'], {'xp': xp1, 'coach': g['coach']})
-    ring_on(page, '#tab-map [data-action="open-pioneer"]', 5, 'STEP 4/5 개척 직찍 button')
-
-    # STEP 4: 개척 직찍 → 샘플 → 이름 → 등록 → Lv.2 모달 → 평산동 안개 걷기 → STEP 5/5
-    page.locator('#tab-map [data-action="open-pioneer"]').click()
-    page.wait_for_selector('#modalRoot .sample-btn', timeout=5000)
-    wait_coach(page, '테스트 샘플')
-    ring_on(page, '#modalRoot .sample-btn', 5, 'STEP 4/5 sample photo button')
-    page.locator('#modalRoot .sample-btn').first.click()
-    page.wait_for_timeout(500)
-    wait_coach(page, '스팟 이름')
-    ring_on(page, '#modalRoot #fTitle', 5, 'STEP 4/5 spot name input')
-    page.locator('#modalRoot #fTitle').fill('덕계 테스트 스팟')
-    page.wait_for_timeout(450)
-    wait_coach(page, '개척자 등록 (+30 XP)')
-    ring_on(page, '#modalRoot [data-action="confirm-photo"]', 5, 'STEP 4/5 confirm button')
-    page.locator('#modalRoot [data-action="confirm-photo"]').click()
-    page.wait_for_selector('#modalRoot .lvup-title', timeout=7000)
-    wait_coach(page, '평산동 열기')
-    xp2 = page.evaluate("() => window.__dhk.state.xp")
-    lv2txt = page.locator('#modalRoot .lvup-title').text_content()
-    check('STEP 4/5 → pioneer capture +30 XP → Lv.2 modal', xp2 == 80 and 'Lv.2' in lv2txt, {'xp': xp2, 'lv2': lv2txt})
-    ring_on(page, '#modalRoot [data-action="unlock-zone"][data-zone="pyeongsan"]', 5, 'STEP 4/5 평산동 unlock button')
-    page.locator('#modalRoot [data-action="unlock-zone"][data-zone="pyeongsan"]').click()
-    page.wait_for_timeout(260)  # 링은 다음 안개 문구로 전환
-    wait_coach(page, '안개가 걷히고 있어요')
-    page.wait_for_timeout(1800)
-    wait_coach(page, 'STEP 5/5')
-    fog = page.evaluate("""() => ({classes: document.getElementById('map').className, unlocked: window.__dhk.state.unlocked.slice(), lockedPins: document.querySelectorAll('.dhk-pin.is-locked').length})""")
-    g = tut_geom(page)
-    check('STEP 4/5 → Lv.2 unlocks 평산동, fog lifts live → STEP 5/5',
-          'locked-pyeongsan' not in fog['classes'] and 'pyeongsan' in fog['unlocked'] and fog['lockedPins'] == 3 and
-          '나·루터 4컷 연동 확인' in g['coach'] and '방금 찍은 사진이 나·루터 대문 4컷에 자동 연결돼요' in g['coach'], {'fog': fog, 'coach': g['coach']})
-    ring_on(page, '.tab-btn[data-tab="narouter"]', 5, 'STEP 5/5 나·루터 tab')
-
-    # STEP 5: 나·루터 탭 → 완료 카드 → 자유롭게 둘러보기
-    page.locator('.tab-btn[data-tab="narouter"]').click()
-    page.wait_for_selector('#tutFinishRoot .tut-finish-card', timeout=5000)
-    page.wait_for_timeout(350)
-    fin = page.evaluate("""() => { const c = document.querySelector('#tutFinishRoot .tut-finish-card'); const cuts = document.getElementById('cutGrid');
-      return {text: c ? c.innerText.replace(/\\n/g, ' | ') : '', buttons: c ? Array.from(c.querySelectorAll('[data-action]')).map(b => b.getAttribute('data-action')) : [],
-              cuts: cuts ? cuts.querySelectorAll('.cut-card').length : 0, tabActive: document.getElementById('tab-narouter').classList.contains('is-active'),
-              coachHidden: document.getElementById('tutCoach').hidden, ringHidden: document.getElementById('tutRing').hidden}; }""")
-    check('STEP 5/5 → 나·루터 tab shows 🎉 튜토리얼 완료! card + 자유롭게 둘러보기',
-          '튜토리얼 완료!' in fin['text'] and fin['buttons'] == ['tut-finish'] and fin['cuts'] == 4 and fin['tabActive'] and fin['coachHidden'] and fin['ringHidden'], fin)
-    page.screenshot(path=os.path.join(SHOTS, 'one-cut-tut-finish.png'))
-    page.locator('#tutFinishRoot [data-action="tut-finish"]').click()
-    page.wait_for_timeout(400)
-    done = page.evaluate("""() => ({done: localStorage.getItem('dhk2:tutDone'), finHidden: document.getElementById('tutFinishRoot').hidden,
-      active: window.__dhk.tut.active, coachHidden: document.getElementById('tutCoach').hidden, ringHidden: document.getElementById('tutRing').hidden})""")
-    check('자유롭게 둘러보기 → saves dhk2:tutDone = 1, coach/ring/finish hidden',
-          done['done'] == '1' and done['finHidden'] and not done['active'] and done['coachHidden'] and done['ringHidden'], done)
-
-    # 새로고침 → 웰컴 다시 안 뜸
-    page.reload(wait_until='load')
+    # 새로고침 → 스플래시 미노출
+    page.reload(wait_until='domcontentloaded')
     page.wait_for_selector('.leaflet-container', timeout=20000)
-    page.wait_for_timeout(1400)
-    re1 = page.evaluate("""() => ({welcome: !document.getElementById('tutWelcomeRoot').hidden, coach: !document.getElementById('tutCoach').hidden,
-      active: window.__dhk.tut.active, xp: window.__dhk.state.xp, unlocked: window.__dhk.state.unlocked.slice()})""")
-    check('reload after completion → no welcome, state persists',
-          not re1['welcome'] and not re1['coach'] and not re1['active'] and re1['xp'] == 80 and re1['unlocked'] == ['deokgye', 'pyeongsan'], re1)
+    wait_tiles(page)
+    page.wait_for_timeout(1400)  # boot 250ms + 여유
+    re1 = ob_state(page)
+    check('reload after completion → splash does NOT re-appear, clean state persists',
+          re1['open'] is False and re1['active'] is False and re1['step'] == 'idle' and re1['done'] == '1' and re1['spots'] == 10 and re1['xp'] == 0 and re1['pins'] == 10, re1)
 
-    # '? 튜토리얼' 재시작(리플레이) — 완료 상태에서 적응형으로 다시 5단계 완주
-    pill = page.evaluate("""() => { const b = document.querySelector('.topbar [data-action="tut-open"]'); if (!b) return null; const r = b.getBoundingClientRect(); return {text: b.innerText.trim(), l: r.left, r: r.right, t: r.top, b: r.bottom}; }""")
-    check('? 튜토리얼 pill present in header (inside viewport)',
-          pill is not None and '튜토리얼' in pill['text'] and pill['l'] >= 0 and pill['r'] <= 390, pill)
-    page.locator('.topbar [data-action="tut-open"]').click()
-    page.wait_for_selector('#tutWelcomeRoot .tut-welcome-card', timeout=4000)
-    g = tut_geom(page)
-    check('? 튜토리얼 replays welcome card cleanly', '동네 한 컷 · 1분 체험' in page.locator('#tutWelcomeRoot .tut-welcome-card').inner_text(), g['coach'])
-    page.locator('#tutWelcomeRoot [data-action="tut-start"]').click()
-    wait_coach(page, 'STEP 1/5')
-    page.wait_for_timeout(900)
-    g = tut_geom(page)
-    check('replay STEP 1/5 adapts to locked 서창동 pin', '안개 친 서창동은' in g['coach'], g['coach'])
-    ring_on(page, '.dhk-pin[data-spot="s1"] .pin-dot', 9, 'replay STEP 1/5 locked pin (서창)')
-    page.locator('.dhk-pin[data-spot="s1"] .pin-dot').click(force=True)
-    page.wait_for_selector('#sheetRoot .lock-banner', timeout=5000)
-    wait_coach(page, '보이시죠?')
-    page.locator('#sheetRoot .sheet-close').click()
-    wait_coach(page, 'STEP 2/5')
-    page.wait_for_timeout(900)
-    g = tut_geom(page)
-    check('replay STEP 2/5 adapts to open 징검다리 pin', '징검다리' in g['coach'], g['coach'])
-    ring_on(page, '.dhk-pin[data-spot="d2"] .pin-dot', 9, 'replay STEP 2/5 open pin (징검다리)')
-    page.locator('.dhk-pin[data-spot="d2"] .pin-dot').click(force=True)
-    wait_coach(page, 'STEP 3/5')
-    ring_on(page, '#sheetRoot [data-action="open-columbus"]', 5, 'replay STEP 3/5 콜럼버스 도전 button')
-    page.locator('#sheetRoot [data-action="open-columbus"]').click()
-    page.wait_for_selector('#modalRoot .sample-btn', timeout=5000)
-    wait_coach(page, '테스트 샘플')
-    page.locator('#modalRoot .sample-btn').first.click()
-    page.wait_for_timeout(400)
-    wait_coach(page, '콜럼버스 등록 (+50 XP)')
-    page.locator('#modalRoot [data-action="confirm-photo"]').click()
-    wait_coach(page, 'STEP 4/5')
-    xp3 = page.evaluate("() => window.__dhk.state.xp")
-    check('replay STEP 3/5 Columbus +50 XP (80 → 130) → STEP 4/5', xp3 == 130, xp3)
-    ring_on(page, '#tab-map [data-action="open-pioneer"]', 5, 'replay STEP 4/5 개척 직찍 button')
-    page.locator('#tab-map [data-action="open-pioneer"]').click()
-    page.wait_for_selector('#modalRoot .sample-btn', timeout=5000)
-    wait_coach(page, '테스트 샘플')
-    page.locator('#modalRoot .sample-btn').first.click()
-    page.wait_for_timeout(400)
-    wait_coach(page, '스팟 이름')
-    page.locator('#modalRoot #fTitle').fill('덕계 리플레이 스팟')
-    page.wait_for_timeout(400)
-    wait_coach(page, '개척자 등록 (+30 XP)')
-    page.locator('#modalRoot [data-action="confirm-photo"]').click()
-    wait_coach(page, 'STEP 5/5', timeout=8000)
-    xp4 = page.evaluate("() => window.__dhk.state.xp")
-    check('replay STEP 4/5 pioneer +30 XP (130 → 160) auto-advances to STEP 5/5', xp4 == 160, xp4)
-    ring_on(page, '.tab-btn[data-tab="narouter"]', 5, 'replay STEP 5/5 나·루터 tab')
-    page.locator('.tab-btn[data-tab="narouter"]').click()
-    page.wait_for_selector('#tutFinishRoot .tut-finish-card', timeout=5000)
-    page.locator('#tutFinishRoot [data-action="tut-finish"]').click()
+    # ---- 헤더 '? 체험' 리플레이 ----
+    pill = page.evaluate("""() => { const b = document.querySelector('.topbar [data-action="ob-open"]'); if (!b) return null;
+      const r = b.getBoundingClientRect(); return {text: b.innerText.replace(/\\s+/g, ' ').trim(), l: r.left, r: r.right, t: r.top, b: r.bottom, h: r.height}; }""")
+    check('header ? 체험 pill present and inside viewport', pill is not None and pill['text'] == '? 체험' and pill['l'] >= 0 and pill['r'] <= 390 and pill['h'] >= 30, pill)
+
+    page.locator('.topbar [data-action="ob-open"]').click()
+    wait_step(page, 'splash', timeout=3000)
+    page.wait_for_timeout(150)
+    check('? 체험 replays onboarding from Screen 1 splash', '동네의 콜럼버스가 되어 보세요!' in ob_step(page)['text'])
+    t_tap = time.time()
+    page.locator('.ob-splash').click(position={'x': 30, 'y': 320})
+    wait_step(page, 'r1-camera', timeout=1200)
+    tap_elapsed = time.time() - t_tap
+    check('tap anywhere on splash skips immediately to Round 1 camera (<1.2s, not waiting 2.2s timer)',
+          tap_elapsed < 1.2 and page.evaluate("() => window.__dhk.ob.splashTimer === null"), {'elapsed': round(tap_elapsed, 2)})
+    page.wait_for_timeout(250)
+    page.locator('.ob-link[data-action="ob-skip"]').click()
+    page.wait_for_function("() => document.getElementById('obOverlay').hidden === true", timeout=3000)
     page.wait_for_timeout(300)
-    check('replay finishes cleanly (완료 → 자유롭게 둘러보기)', page.evaluate("() => localStorage.getItem('dhk2:tutDone') === '1' && window.__dhk.tut.active === false"))
+    sk1 = ob_state(page)
+    check('지도 먼저 둘러보기 → exits cleanly to real map (obDone stays 1, spots 10, xp 0, no overlay)',
+          sk1['open'] is False and sk1['done'] == '1' and sk1['spots'] == 10 and sk1['xp'] == 0 and sk1['pins'] == 10 and sk1['active'] is False, sk1)
 
-    # 코치 바 '건너뛰기' 동작
-    page.locator('.topbar [data-action="tut-open"]').click()
-    page.wait_for_selector('#tutWelcomeRoot .tut-welcome-card', timeout=4000)
-    page.locator('#tutWelcomeRoot [data-action="tut-start"]').click()
-    wait_coach(page, 'STEP 1/5')
-    page.locator('#tutCoach [data-action="tut-skip"]').click()
-    page.wait_for_timeout(400)
-    sk = page.evaluate("""() => ({coachHidden: document.getElementById('tutCoach').hidden, ringHidden: document.getElementById('tutRing').hidden,
-      active: window.__dhk.tut.active, done: localStorage.getItem('dhk2:tutDone'), tutStep: document.body.classList.contains('tut-step'),
-      xp: window.__dhk.state.xp})""")
-    check('건너뛰기 ends tutorial cleanly (no trap, state untouched)',
-          sk['coachHidden'] and sk['ringHidden'] and not sk['active'] and sk['done'] == '1' and not sk['tutStep'] and sk['xp'] == 160, sk)
-    page.reload(wait_until='load')
-    page.wait_for_selector('.leaflet-container', timeout=20000)
-    page.wait_for_timeout(1200)
-    check('reload after 건너뛰기 → no welcome', page.evaluate("() => document.getElementById('tutWelcomeRoot').hidden && !window.__dhk.tut.active"))
+    # 리플레이 #2: 스플래시 건너뛰기 → 셔터 → R1 완료 → R2 사진 불러오기(실제 파일) → 완료
+    page.locator('.topbar [data-action="ob-open"]').click()
+    wait_step(page, 'splash', timeout=3000)
+    page.locator('.ob-splash-skip').click()
+    wait_step(page, 'r1-camera', timeout=1500)
+    page.wait_for_timeout(200)
+    page.locator('.ob-shutter').click()
+    wait_step(page, 'r1-compose', timeout=3000)
+    page.wait_for_timeout(350)
+    sh = page.evaluate("""() => ({title: (document.getElementById('obTitle') || {}).value || '',
+      badge: (document.querySelector('.ob-role-badge') || {}).textContent || ''})""")
+    shbg = ob_bg_check(page)
+    check('replay: splash 건너뛰기 + big white shutter → composer with default photo & place name 우리 동네 숨은 명소',
+          sh['title'] == '우리 동네 숨은 명소' and sh['badge'] == '🧭 콜럼버스(발견자) 체험' and shbg is not None and
+          shbg['img']['src'].startswith('data:image/svg+xml') and shbg['img']['objectFit'] == 'cover', sh)
+    page.locator('[data-action="ob-submit"]').click()
+    wait_step(page, 'r1-done', timeout=3000)
+    page.locator('[data-action="ob-to-prophet"]').click()
+    wait_step(page, 'r2-picker', timeout=3000)
+    page.wait_for_timeout(200)
+    upload_file = shot_splash
+    page.set_input_files('#obFileInput', upload_file)
+    wait_step(page, 'r2-compose', timeout=6000)
+    page.wait_for_timeout(450)
+    up = page.evaluate("""() => ({title: (document.getElementById('obTitle') || {}).value || '',
+      badge: (document.querySelector('.ob-role-badge') || {}).textContent || ''})""")
+    upbg = ob_bg_check(page)
+    check('replay: Round 2 📁 사진 불러오기 with real gallery file → picked photo becomes full-screen composer background (data:image/jpeg)',
+          up['title'] == '우리 동네 숨은 명소' and up['badge'] == '🔮 예언자(찜) 체험' and upbg is not None and
+          upbg['img']['src'].startswith('data:image/jpeg') and upbg['img']['naturalW'] > 0 and upbg['img']['objectFit'] == 'cover' and
+          abs(upbg['img']['w'] - 390) < 0.6 and abs(upbg['img']['h'] - 844) < 0.6, {'up': up, 'bg': upbg})
+    page.locator('[data-action="ob-submit"]').click()
+    wait_step(page, 'r2-done', timeout=3000)
+    page.locator('[data-action="ob-finish"]').click()
+    page.wait_for_function("() => document.getElementById('obOverlay').hidden === true", timeout=3000)
+    page.wait_for_timeout(300)
+    sk2 = ob_state(page)
+    check('replay: gallery upload → finish returns to clean map with state untouched (spots 10, xp 0, obDone 1)',
+          sk2['open'] is False and sk2['done'] == '1' and sk2['spots'] == 10 and sk2['xp'] == 0 and sk2['pins'] == 10 and sk2['mySpots'] == 0, sk2)
+
+    # 리플레이 #3: 라운드 중 상단 건너뛰기
+    page.locator('.topbar [data-action="ob-open"]').click()
+    wait_step(page, 'splash', timeout=3000)
+    page.locator('.ob-splash').click(position={'x': 30, 'y': 320})
+    wait_step(page, 'r1-camera', timeout=1200)
+    page.wait_for_timeout(200)
+    page.locator('.ob-top .ob-skip').click()
+    page.wait_for_function("() => document.getElementById('obOverlay').hidden === true", timeout=3000)
+    page.wait_for_timeout(250)
+    sk3 = ob_state(page)
+    check('replay: top-bar 건너뛰기 exits mid-round cleanly (no trap, state untouched)',
+          sk3['open'] is False and sk3['done'] == '1' and sk3['spots'] == 10 and sk3['xp'] == 0 and sk3['active'] is False, sk3)
     ctx.close()
 
     # =====================================================================
-    # PART B — 첫 방문 웰컴 '건너뛰기'
-    # =====================================================================
-    ctxb, pageb = new_ctx()
-    pageb.goto(BASE, wait_until='load', timeout=60000)
-    pageb.wait_for_selector('.leaflet-container', timeout=20000)
-    pageb.wait_for_selector('#tutWelcomeRoot .tut-welcome-card', timeout=8000)
-    pageb.locator('#tutWelcomeRoot [data-action="tut-skip"]').click()
-    pageb.wait_for_timeout(350)
-    wb = pageb.evaluate("""() => ({welcomeHidden: document.getElementById('tutWelcomeRoot').hidden, coachHidden: document.getElementById('tutCoach').hidden,
-      ringHidden: document.getElementById('tutRing').hidden, active: window.__dhk.tut.active, done: localStorage.getItem('dhk2:tutDone'),
-      xp: window.__dhk.state.xp, pins: document.querySelectorAll('.dhk-pin').length})""")
-    check('welcome 건너뛰기 hides welcome, saves dhk2:tutDone, keeps game state',
-          wb['welcomeHidden'] and wb['coachHidden'] and wb['ringHidden'] and not wb['active'] and wb['done'] == '1' and wb['xp'] == 0 and wb['pins'] == 10, wb)
-    pageb.reload(wait_until='load')
-    pageb.wait_for_selector('.leaflet-container', timeout=20000)
-    pageb.wait_for_timeout(1200)
-    check('reload after welcome 건너뛰기 → no welcome', pageb.evaluate("() => document.getElementById('tutWelcomeRoot').hidden && !window.__dhk.tut.active"))
-    # '다음 →' 안전밸브: 수동으로 다음 단계 진행
-    pageb.locator('.topbar [data-action="tut-open"]').click()
-    pageb.wait_for_selector('#tutWelcomeRoot .tut-welcome-card', timeout=4000)
-    pageb.locator('#tutWelcomeRoot [data-action="tut-start"]').click()
-    wait_coach(pageb, 'STEP 1/5')
-    pageb.locator('#tutCoach [data-action="tut-next"]').click()
-    wait_coach(pageb, 'STEP 2/5')
-    check('다음 → safety valve advances manually (STEP 1/5 → 2/5)', 'STEP 2/5' in tut_geom(pageb)['coach'], tut_geom(pageb)['coach'])
-    pageb.locator('#tutCoach [data-action="tut-skip"]').click()
-    pageb.wait_for_timeout(300)
-    check('다음 후 건너뛰기도 깔끔 종료', pageb.evaluate("() => document.getElementById('tutCoach').hidden && document.getElementById('tutRing').hidden && !window.__dhk.tut.active"))
-    ctxb.close()
-
-    # =====================================================================
-    # PART C — 기존 핵심 메커니즘 회귀 (튜토리얼 완료 상태로 시작)
+    # PART B — 기존 핵심 메커니즘 회귀 + 리플레이 진행 보존 (완료 상태로 시작)
     # =====================================================================
     ctx, page = new_ctx(preset_done=True)
-    page.goto(BASE, wait_until='load', timeout=60000)
+    page.goto(BASE, wait_until='domcontentloaded', timeout=60000)
     page.wait_for_selector('.leaflet-container', timeout=20000)
     wait_tiles(page)
-    page.wait_for_timeout(2200)
-    check('returning user (dhk2:tutDone=1) → no welcome card', page.evaluate("() => document.getElementById('tutWelcomeRoot').hidden && document.getElementById('tutCoach').hidden"))
+    page.wait_for_timeout(1400)
+    check('returning user (dhk2:obDone=1) → no splash/overlay on load',
+          page.evaluate("() => document.getElementById('obOverlay').hidden === true && !window.__dhk.ob.active"))
 
     tiles = map_tiles(page)
     check('real map tiles loaded (OSM 4/4, complete && naturalWidth>0)', tiles['tileCount'] >= 4 and tiles['loaded'] == tiles['tileCount'] and tiles['broken'] == 0, tiles)
-    res['tiles'] = tiles
 
     layout = page.evaluate("""() => ({
       innerWidth: window.innerWidth, scrollWidth: document.documentElement.scrollWidth,
       bodyScrollWidth: document.body.scrollWidth, innerHeight: window.innerHeight,
-      mapRect: (() => { const r = document.getElementById('leafletMap').getBoundingClientRect(); return {w: Math.round(r.width), h: Math.round(r.height)}; })(),
       mapZoom: window.__dhk.map.getZoom(),
       pins: document.querySelectorAll('.dhk-pin').length,
       lockedPins: document.querySelectorAll('.dhk-pin.is-locked').length,
-      zoneLabels: Array.from(document.querySelectorAll('.zone-tag2')).map(e => e.textContent.trim()),
       mapClasses: document.getElementById('map').className,
       attrib: (document.querySelector('.leaflet-control-attribution') || {}).textContent || ''
     })""")
@@ -478,42 +575,41 @@ with sync_playwright() as p:
     check('initial zoom 13 (covers 덕계·평산·서창)', layout['mapZoom'] == 13, layout['mapZoom'])
     check('OSM attribution shown', 'OpenStreetMap' in layout['attrib'], layout['attrib'])
     res['layout'] = layout
-    page.screenshot(path=os.path.join(SHOTS, 'one-cut-tut-map-fixed.png'))
-    res['shots']['map_fixed'] = os.path.join(SHOTS, 'one-cut-tut-map-fixed.png')
+    page.screenshot(path=os.path.join(SHOTS, 'one-cut-ob-map-clean.png'))
 
     # 🔒 배지 ↔ 한글 라벨 겹침 0 (기하 검사)
     ll = lock_label_clear(page)
     hits = [x for x in ll if x['hit']]
     check('locked pin 🔒 badges do not overlap any Korean label (6 locked pins)', len(ll) == 6 and len(hits) == 0, {'checked': len(ll), 'hits': hits})
-    # 360×780 좁은 화면: 넘침 0 + 헤더 튜토리얼 pill이 화면 안에
+
+    # 360×780 좁은 화면: 넘침 0 + 헤더 ? 체험 pill이 화면 안에
     page.set_viewport_size({'width': 360, 'height': 780})
     page.wait_for_timeout(500)
     lay360 = page.evaluate("""() => ({iw: window.innerWidth, sw: document.documentElement.scrollWidth, bsw: document.body.scrollWidth,
-      pill: (() => { const b = document.querySelector('.topbar [data-action="tut-open"]'); const r = b.getBoundingClientRect(); return {l: r.left, r: r.right, t: r.top, b: r.bottom}; })(),
+      pill: (() => { const b = document.querySelector('.topbar [data-action="ob-open"]'); const r = b.getBoundingClientRect(); return {l: r.left, r: r.right, t: r.top, b: r.bottom}; })(),
       topbar: (() => { const h = document.querySelector('.topbar'); return {sw: h.scrollWidth, cw: h.clientWidth}; })()})""")
-    check('zero horizontal overflow at 360px, header ? 튜토리얼 pill inside viewport',
+    check('zero horizontal overflow at 360px, header ? 체험 pill inside viewport',
           lay360['sw'] <= 360 and lay360['bsw'] <= 360 and lay360['pill']['r'] <= 360 and lay360['pill']['l'] >= 0 and lay360['topbar']['sw'] <= lay360['topbar']['cw'], lay360)
     page.screenshot(path=os.path.join(SHOTS, 'one-cut-map-360.png'))
     page.set_viewport_size({'width': 390, 'height': 844})
     page.wait_for_timeout(500)
 
-    # 2. locked pin view-only
+    # locked pin view-only
     page.locator('.dhk-pin[data-spot="p1"]').click(force=True)
     page.wait_for_selector('#sheetRoot .sheet', timeout=5000)
     page.wait_for_timeout(450)
     locked = page.evaluate("""() => ({
       banner: (document.querySelector('#sheetRoot .lock-banner') || {}).textContent || '',
       disabledBtns: document.querySelectorAll('#sheetRoot .lock-btns button:disabled').length,
-      title: (document.querySelector('#sheetRoot .sheet-title') || {}).textContent || '',
-      zoneChip: (document.querySelector('#sheetRoot .zone-chip') || {}).textContent || ''
+      title: (document.querySelector('#sheetRoot .sheet-title') || {}).textContent || ''
     })""")
-    check('locked spot opens (구경 OK) with lock banner', '평산동 잠김' in locked['banner'] and 'Lv.2' in locked['banner'], locked['banner'])
-    check('locked spot activity buttons disabled', locked['disabledBtns'] >= 1 and '콜럼버스' in locked['title'] + locked['banner'] or locked['disabledBtns'] >= 1, locked['disabledBtns'])
+    check('locked spot opens (구경 OK) with lock banner + disabled activity buttons',
+          '평산동 잠김' in locked['banner'] and 'Lv.2' in locked['banner'] and locked['disabledBtns'] >= 1, locked)
     page.screenshot(path=os.path.join(SHOTS, 'one-cut-%s-spot.png' % TAG))
     page.locator('#sheetRoot .sheet-close').click()
     page.wait_for_timeout(300)
 
-    # 3. d1 외산공원 → 공감 +1 → 콜럼버스 (+50)
+    # d1 외산공원 → 공감 +1 → 콜럼버스 (+50)
     page.locator('.dhk-pin[data-spot="d1"]').click(force=True)
     page.wait_for_selector('#sheetRoot [data-action="concede"]', timeout=5000)
     page.locator('#sheetRoot [data-action="concede"]').click()
@@ -530,7 +626,40 @@ with sync_playwright() as p:
     page.locator('#sheetRoot .sheet-close').click()
     page.wait_for_timeout(250)
 
-    # 4. 개척 직찍 (+30) → Lv.2 modal
+    # ★ 리플레이 진행 보존: 실제 진행(+50 XP, d1 콜럼버스) 상태에서 '? 체험' 전체 리플레이 → 진행 그대로
+    before_replay = page.evaluate("""() => { const s = window.__dhk.state; const d1 = s.spots.find(x => x.id === 'd1');
+      return {xp: s.xp, spots: s.spots.length, d1role: d1.role, d1mine: d1.myRole, unlocked: s.unlocked.slice(),
+              mySpots: s.spots.filter(x => x.myRole).length, pins: document.querySelectorAll('.dhk-pin').length, keys: Object.keys(localStorage).sort()}; }""")
+    page.locator('.topbar [data-action="ob-open"]').click()
+    wait_step(page, 'splash', timeout=3000)
+    page.locator('.ob-splash').click(position={'x': 30, 'y': 320})
+    wait_step(page, 'r1-camera', timeout=1200)
+    page.wait_for_timeout(200)
+    page.locator('.ob-sample[data-key="park"]').click()
+    wait_step(page, 'r1-compose', timeout=3000)
+    page.locator('[data-action="ob-submit"]').click()
+    wait_step(page, 'r1-done', timeout=3000)
+    page.locator('[data-action="ob-to-prophet"]').click()
+    wait_step(page, 'r2-picker', timeout=3000)
+    page.wait_for_timeout(150)
+    page.locator('.ob-sample[data-key="alley"]').click()
+    wait_step(page, 'r2-compose', timeout=3000)
+    page.locator('[data-action="ob-submit"]').click()
+    wait_step(page, 'r2-done', timeout=3000)
+    page.locator('[data-action="ob-finish"]').click()
+    page.wait_for_function("() => document.getElementById('obOverlay').hidden === true", timeout=3000)
+    page.wait_for_timeout(500)
+    after_replay = page.evaluate("""() => { const s = window.__dhk.state; const d1 = s.spots.find(x => x.id === 'd1');
+      return {xp: s.xp, spots: s.spots.length, d1role: d1.role, d1mine: d1.myRole, unlocked: s.unlocked.slice(),
+              mySpots: s.spots.filter(x => x.myRole).length, pins: document.querySelectorAll('.dhk-pin').length, keys: Object.keys(localStorage).sort(),
+              done: localStorage.getItem('dhk2:obDone')}; }""")
+    check('? 체험 full replay on real progress (+50 XP, d1 콜럼버스) does NOT erase or alter progress',
+          before_replay['xp'] == 50 and after_replay['xp'] == 50 and after_replay['spots'] == before_replay['spots'] == 10 and
+          after_replay['d1role'] == 'columbus' and after_replay['d1mine'] == 'columbus' and after_replay['mySpots'] == 1 and
+          after_replay['unlocked'] == before_replay['unlocked'] == ['deokgye'] and after_replay['pins'] == before_replay['pins'] == 10 and
+          after_replay['keys'] == before_replay['keys'] and after_replay['done'] == '1', {'before': before_replay, 'after': after_replay})
+
+    # 개척 직찍 (+30) → Lv.2 modal
     page.locator('[data-action="open-pioneer"]').click()
     page.wait_for_selector('#modalRoot [data-action="pick-sample"]', timeout=5000)
     page.locator('#modalRoot [data-action="pick-sample"][data-key="bridge"]').click()
@@ -544,32 +673,31 @@ with sync_playwright() as p:
     check('Lv.2 단골 modal appears', 'Lv.2' in lv2txt, lv2txt)
     page.wait_for_timeout(300)
 
-    # 5. unlock 평산동 → fog lifts live
+    # unlock 평산동 → fog lifts live
     page.locator('#modalRoot [data-action="unlock-zone"][data-zone="pyeongsan"]').click()
     page.wait_for_timeout(1900)
     unlock = page.evaluate("""() => ({
       classes: document.getElementById('map').className,
       unlocked: window.__dhk.state.unlocked,
-      lockedPins: document.querySelectorAll('.dhk-pin.is-locked').length,
-      labels: Array.from(document.querySelectorAll('.zone-tag2')).map(e => e.textContent.trim()),
-      polyFill: (() => { const p = document.querySelector('path.zone-pyeongsan'); if (!p) return null; const cs = getComputedStyle(p); return { fill: cs.fill, fillOpacity: cs.fillOpacity, stroke: cs.stroke }; })()
+      lockedPins: document.querySelectorAll('.dhk-pin.is-locked').length
     })""")
-    check('unlock 평산동 → fog lifted live (3 pins still locked in 서창)', 'locked-pyeongsan' not in unlock['classes'] and 'pyeongsan' in unlock['unlocked'] and unlock['lockedPins'] == 3, unlock)
+    check('unlock 평산동 → fog lifted live (3 pins still locked in 서창)',
+          'locked-pyeongsan' not in unlock['classes'] and 'pyeongsan' in unlock['unlocked'] and unlock['lockedPins'] == 3, unlock)
     page.screenshot(path=os.path.join(SHOTS, 'one-cut-%s-unlocked.png' % TAG))
 
-    # 6. starter switch 서창동
+    # starter switch 서창동
     page.locator('[data-action="set-starter"][data-zone="seochang"]').click()
     page.wait_for_timeout(600)
     sw = page.evaluate("""() => ({
       starter: window.__dhk.state.starter, unlocked: window.__dhk.state.unlocked,
       classes: document.getElementById('map').className,
-      chip: (document.querySelector('.start-chip.is-starter') || {}).textContent || '',
       lockedPins: document.querySelectorAll('.dhk-pin.is-locked').length
     })""")
     check('starter switch → 서창동', sw['starter'] == 'seochang' and sw['unlocked'] == ['seochang'], sw)
-    check('map overlays update live for starter (덕계·평산 locked, 서창 open)', 'locked-deokgye' in sw['classes'] and 'locked-pyeongsan' in sw['classes'] and 'locked-seochang' not in sw['classes'] and sw['lockedPins'] == 8, sw)
+    check('map overlays update live for starter (덕계·평산 locked, 서창 open)',
+          'locked-deokgye' in sw['classes'] and 'locked-pyeongsan' in sw['classes'] and 'locked-seochang' not in sw['classes'] and sw['lockedPins'] == 8, sw)
 
-    # 7. tap on real map to drop a prophecy pin (pick mode)
+    # tap on real map to drop a prophecy pin (pick mode)
     page.locator('.map-cta [data-action="open-prophecy"]').click()
     page.wait_for_timeout(350)
     bar_visible = page.evaluate("() => !document.getElementById('pickBar').hidden")
@@ -589,22 +717,23 @@ with sync_playwright() as p:
     pin_new = page.evaluate("""() => {
       const s = window.__dhk.state;
       const sp = s.spots[s.spots.length - 1];
-      return { id: sp.id, zone: sp.zone, title: sp.title, lat: sp.lat, lng: sp.lng, myRole: sp.myRole, xp: s.xp, pins: document.querySelectorAll('.dhk-pin').length };
+      return {id: sp.id, zone: sp.zone, title: sp.title, lat: sp.lat, lng: sp.lng, myRole: sp.myRole, xp: s.xp, pins: document.querySelectorAll('.dhk-pin').length};
     }""")
-    check('prophecy pin dropped at tapped real coords', pin_new['zone'] == 'seochang' and abs(pin_new['lat'] - 35.4140) < 0.0008 and abs(pin_new['lng'] - 129.1678) < 0.0008 and pin_new['myRole'] == 'prophet' and pin_new['pins'] == 12, pin_new)
+    check('prophecy pin dropped at tapped real coords',
+          pin_new['zone'] == 'seochang' and abs(pin_new['lat'] - 35.4140) < 0.0008 and abs(pin_new['lng'] - 129.1678) < 0.0008 and
+          pin_new['myRole'] == 'prophet' and pin_new['pins'] == 12 and pin_new['xp'] == 90, pin_new)
 
     if page.locator('#sheetRoot .sheet-close').count() > 0:
         page.locator('#sheetRoot .sheet-close').click()
         page.wait_for_timeout(250)
 
-    # 8. 나·루터 4-cut tab
+    # 나·루터 4-cut tab
     page.locator('.tab-btn[data-tab="narouter"]').click()
     page.wait_for_timeout(400)
     nr = page.evaluate("""() => ({
       active: document.getElementById('tab-narouter').classList.contains('is-active'),
       cuts: document.querySelectorAll('#cutGrid .cut-card').length,
-      title: (document.querySelector('#narouterBody .nr-title') || {}).textContent || '',
-      text: (document.getElementById('narouterBody') || {}).textContent.slice(0, 80)
+      title: (document.querySelector('#narouterBody .nr-title') || {}).textContent || ''
     })""")
     check('나·루터 tab shows 4-cut preview', nr['active'] and nr['cuts'] == 4 and '오늘의 나루터' in nr['title'], nr)
     page.locator('#cutGrid .cut-card').first.click()
@@ -613,7 +742,7 @@ with sync_playwright() as p:
     page.screenshot(path=os.path.join(SHOTS, 'one-cut-%s-narouter.png' % TAG))
     ctx.close()
 
-    # 9. errors (every context)
+    # 10. errors (every context)
     res['errors'] = {'console': console_errors, 'pageerror': page_errors, 'requestfailed': failed_reqs, 'bad_responses': bad_resps}
     check('0 console errors', len(console_errors) == 0, console_errors[:3])
     check('0 page errors', len(page_errors) == 0, page_errors[:3])

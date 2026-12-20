@@ -627,74 +627,319 @@
     box-shadow: 0 8px 24px rgba(15, 22, 42, .28);
   }
 
-  /* ---------- tutorial (coach bar / pulsing ring / welcome / finish) ---------- */
-  .tut-pill {
+  /* ---------- onboarding (2-round cinematic sandbox) ---------- */
+  .ob-pill {
     flex: none; display: inline-flex; align-items: center; gap: 4px;
     height: 30px; padding: 0 10px 0 7px; border-radius: 999px;
     background: rgba(255, 255, 255, .15); color: #fff;
     font-size: 11px; font-weight: 800; white-space: nowrap;
     transition: transform .12s ease-out, background .15s ease;
   }
-  .tut-pill:active { transform: scale(.95); }
-  .tut-pill .tut-q {
+  .ob-pill:active { transform: scale(.95); }
+  .ob-pill .ob-q {
     width: 17px; height: 17px; border-radius: 50%;
     background: #FF7A6B; color: #1F2A44; font-size: 11px; font-weight: 900;
     display: inline-grid; place-items: center; line-height: 1;
   }
-  .tut-coach {
-    position: fixed; left: 50%; transform: translateX(-50%);
-    width: calc(100% - 20px); max-width: 540px; z-index: 130;
-    background: rgba(26, 36, 62, .97); color: #fff;
-    border-radius: 18px; padding: 10px 12px 11px;
-    box-shadow: 0 12px 32px rgba(10, 16, 32, .46), 0 0 0 1.5px rgba(255, 255, 255, .10);
+  body.ob-lock { overflow: hidden; }
+
+  #obOverlay.ob-overlay {
+    position: fixed; inset: 0; z-index: 160; background: #0E162A; overflow: hidden;
+    color: #fff; font-family: inherit;
   }
-  .tut-coach[hidden] { display: none; }
-  .tut-coach.tut-in { animation: tutPop .22s cubic-bezier(.2, .9, .3, 1) both; }
-  .tut-coach-row { display: flex; align-items: center; gap: 7px; min-height: 24px; }
-  .tut-coach-step { flex: none; background: var(--coral); color: #fff; font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px; letter-spacing: .02em; white-space: nowrap; }
-  .tut-coach-title { flex: 1; min-width: 0; font-size: 12px; font-weight: 800; color: #EAF0FA; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .tut-dots { display: inline-flex; align-items: center; gap: 4px; flex: none; }
-  .tut-dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255, 255, 255, .26); display: block; }
-  .tut-dots i.on { width: 16px; border-radius: 999px; background: #FF7A6B; }
-  .tut-dots i.done { background: rgba(255, 255, 255, .72); }
-  .tut-coach-skip { flex: none; min-height: 32px; padding: 0 9px; border-radius: 999px; background: rgba(255, 255, 255, .14); color: #fff; font-size: 11px; font-weight: 800; white-space: nowrap; }
-  .tut-coach-row2 { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
-  .tut-coach-copy { flex: 1; min-width: 0; font-size: 13px; font-weight: 700; line-height: 1.45; color: #fff; }
-  .tut-coach-copy b { color: #FFD3CB; font-weight: 800; }
-  body.tut-step #toastRoot { bottom: auto; top: calc(116px + env(safe-area-inset-top, 0px)); transform: translateX(-50%) translateY(-8px); }
-  body.tut-step #toastRoot.show { transform: translateX(-50%) translateY(0); }
-  .tut-coach-next { flex: none; min-height: 38px; padding: 0 13px; border-radius: 11px; background: var(--coral); color: #fff; font-size: 12px; font-weight: 800; white-space: nowrap; }
-  #tutRing {
-    position: fixed; z-index: 106; pointer-events: none;
-    border-radius: 16px; border: 3px solid #FF6B5E;
-    box-shadow: 0 0 0 4px rgba(255, 107, 94, .28), 0 0 0 9999px rgba(13, 18, 32, .30);
+  #obOverlay[hidden] { display: none; }
+  .ob-stage {
+    position: absolute; inset: 0; max-width: 560px; margin: 0 auto;
+    overflow: hidden; background: #0E162A;
   }
-  #tutRing.round { border-radius: 50%; }
-  #tutRing::after { content: ''; position: absolute; inset: -7px; border-radius: inherit; border: 2.5px solid rgba(255, 107, 94, .9); animation: tutPulse 1.25s ease-out infinite; }
-  #tutRing[hidden] { display: none; }
-  #tutWelcomeRoot, #tutFinishRoot { position: fixed; inset: 0; z-index: 140; display: flex; align-items: center; justify-content: center; padding: 20px; }
-  #tutWelcomeRoot[hidden], #tutFinishRoot[hidden] { display: none; }
-  .tut-back { position: absolute; inset: 0; background: rgba(13, 18, 32, .56); animation: fadeIn .2s ease-out; }
-  .tut-welcome-card, .tut-finish-card {
-    position: relative; width: 100%; max-width: 330px; background: #fff; border-radius: 26px;
-    padding: 24px 18px 16px; text-align: center; box-shadow: 0 22px 54px rgba(10, 16, 32, .38);
-    animation: modalPop .24s cubic-bezier(.2, .9, .25, 1) both;
+  .ob-screen { position: absolute; inset: 0; overflow: hidden; animation: obFade .3s ease both; }
+  .ob-stage .ob-screen { border-radius: 0; }
+
+  /* --- shared top bar --- */
+  .ob-top {
+    position: absolute; left: 0; right: 0; top: 0; z-index: 20;
+    padding: calc(10px + env(safe-area-inset-top)) 12px 0;
+    display: flex; align-items: center; gap: 6px; pointer-events: none;
   }
-  .tut-welcome-ico, .tut-finish-ico {
-    width: 56px; height: 56px; border-radius: 18px; background: var(--navy); color: #fff;
-    font-size: 28px; display: grid; place-items: center; margin: 0 auto 12px;
-    box-shadow: 0 8px 18px rgba(31, 42, 68, .26);
+  .ob-top > * { pointer-events: auto; }
+  .ob-step {
+    display: inline-flex; align-items: center; min-width: 0; min-height: 34px;
+    padding: 0 10px; border-radius: 999px;
+    background: rgba(10, 16, 32, .56); border: 1px solid rgba(255, 255, 255, .16);
+    -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+    color: #fff; font-size: 11px; font-weight: 800; white-space: nowrap; letter-spacing: -0.01em;
   }
-  .tut-finish-ico { background: var(--coral); }
-  .tut-welcome-title, .tut-finish-title { font-size: 21px; font-weight: 800; color: var(--navy); letter-spacing: -0.02em; line-height: 1.3; }
-  .tut-welcome-sub, .tut-finish-sub { font-size: 13.5px; color: var(--muted); font-weight: 600; line-height: 1.5; margin-top: 6px; }
-  .tut-welcome-dots { display: flex; justify-content: center; gap: 5px; margin: 14px 0 16px; }
-  .tut-welcome-dots i { width: 7px; height: 7px; border-radius: 50%; background: #FF7A6B; display: block; }
-  .tut-finish-steps { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; margin: 12px 0 16px; }
-  .tut-finish-steps span { font-size: 11px; font-weight: 800; color: var(--navy); background: var(--soft); border-radius: 999px; padding: 4px 9px; }
-  .tut-welcome-card .btn + .btn { margin-top: 8px; }
-  @keyframes tutPop { from { opacity: 0; transform: translateX(-50%) translateY(8px) scale(.97); } to { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); } }
-  @keyframes tutPulse { 0% { transform: scale(.95); opacity: .95; } 70% { transform: scale(1.24); opacity: 0; } 100% { transform: scale(1.24); opacity: 0; } }
+  .ob-demo {
+    margin-left: auto; display: inline-flex; align-items: center; gap: 5px;
+    min-height: 30px; padding: 0 9px; border-radius: 999px;
+    background: rgba(255, 255, 255, .13); border: 1px solid rgba(255, 255, 255, .22);
+    -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+    color: #EAF1FF; font-size: 10px; font-weight: 800; white-space: nowrap; letter-spacing: -0.01em;
+  }
+  .ob-demo::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #8FE0D0; flex: none; }
+  .ob-skip {
+    flex: none; min-height: 34px; padding: 0 10px; border-radius: 999px;
+    background: rgba(10, 16, 32, .56); border: 1px solid rgba(255, 255, 255, .16);
+    -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+    color: #fff; font-size: 11px; font-weight: 800; white-space: nowrap;
+    transition: transform .12s ease-out;
+  }
+  .ob-skip:active { transform: scale(.95); }
+
+  /* --- Screen 1: loading splash --- */
+  .ob-splash {
+    background: linear-gradient(180deg, #1F2A44 0%, #192440 46%, #131B2E 100%);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 24px; cursor: pointer;
+  }
+  .ob-splash-stars {
+    position: absolute; inset: 0; opacity: .75; pointer-events: none;
+    background-image:
+      radial-gradient(1.5px 1.5px at 12% 16%, rgba(255, 255, 255, .75) 50%, transparent 52%),
+      radial-gradient(1.2px 1.2px at 28% 9%, rgba(255, 255, 255, .55) 50%, transparent 52%),
+      radial-gradient(1.6px 1.6px at 66% 14%, rgba(255, 255, 255, .6) 50%, transparent 52%),
+      radial-gradient(1.1px 1.1px at 84% 24%, rgba(255, 255, 255, .55) 50%, transparent 52%),
+      radial-gradient(1.4px 1.4px at 44% 22%, rgba(255, 255, 255, .45) 50%, transparent 52%),
+      radial-gradient(1.2px 1.2px at 9% 34%, rgba(255, 255, 255, .4) 50%, transparent 52%),
+      radial-gradient(1.5px 1.5px at 91% 40%, rgba(255, 255, 255, .45) 50%, transparent 52%),
+      radial-gradient(1.1px 1.1px at 56% 6%, rgba(255, 255, 255, .5) 50%, transparent 52%);
+  }
+  .ob-splash-horizon {
+    position: absolute; left: 0; right: 0; top: 48%; height: 400px; pointer-events: none;
+    background:
+      radial-gradient(circle 84px at 50% 60%, rgba(255, 228, 172, .5) 0%, rgba(255, 228, 172, 0) 72%),
+      radial-gradient(ellipse 56% 44% at 50% 58%, rgba(255, 176, 106, .44) 0%, rgba(255, 122, 107, .16) 42%, rgba(31, 42, 68, 0) 74%);
+    filter: blur(3px);
+  }
+  .ob-splash-horizon::after {
+    content: ''; position: absolute; left: 16%; right: 16%; top: 60%; height: 2px; border-radius: 999px;
+    background: linear-gradient(90deg, transparent, rgba(255, 214, 160, .72) 50%, transparent);
+    box-shadow: 0 0 26px rgba(255, 190, 120, .5);
+  }
+  .ob-splash-skip {
+    position: absolute; top: calc(12px + env(safe-area-inset-top)); right: 12px; z-index: 4;
+    min-height: 36px; padding: 0 12px;
+  }
+  .ob-splash-main { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; margin-top: -7vh; }
+  .ob-compass {
+    font-size: 60px; line-height: 1; margin-bottom: 14px;
+    filter: drop-shadow(0 0 22px rgba(255, 209, 138, .55));
+    animation: obFloat 2.6s ease-in-out infinite;
+  }
+  .ob-splash-title { font-size: 38px; font-weight: 900; letter-spacing: -0.03em; color: #fff; line-height: 1.1; }
+  .ob-splash-tag { font-size: 16.5px; font-weight: 800; color: #FFE3C0; margin-top: 10px; letter-spacing: -0.01em; }
+  .ob-splash-sub { font-size: 12px; font-weight: 600; color: #A9B8D2; margin-top: 12px; line-height: 1.5; animation: obSoft 2.2s ease-in-out infinite; }
+  .ob-splash-load {
+    position: absolute; left: 50%; bottom: calc(64px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+    width: 196px; height: 4px; border-radius: 999px; background: rgba(255, 255, 255, .16); overflow: hidden; z-index: 2;
+  }
+  .ob-splash-load i {
+    display: block; height: 100%; width: 100%; transform-origin: 0 50%; border-radius: 999px;
+    background: linear-gradient(90deg, #FFD98A 0%, #FF9A73 60%, #FF7A6B 100%);
+    animation: obLoad 2.2s linear forwards;
+  }
+  .ob-splash-hint {
+    position: absolute; left: 0; right: 0; bottom: calc(28px + env(safe-area-inset-bottom)); z-index: 2;
+    font-size: 11.5px; font-weight: 700; color: #AEBBD0; animation: obBlink 2.2s ease-in-out infinite;
+  }
+
+  /* --- viewfinder (round 1 camera / round 2 picker) --- */
+  .ob-cam { background: #0D1528; }
+  .ob-vf { position: absolute; inset: 0; z-index: 0; overflow: hidden; background: #0D1528; }
+  .ob-vf-img, .ob-vf-video {
+    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block;
+  }
+  .ob-vf-img { filter: brightness(.72) saturate(1.06); transform: scale(1.02); }
+  .ob-vf-video { z-index: 1; background: #0D1528; }
+  .ob-vf-video[hidden] { display: none; }
+  .ob-vf-shade {
+    position: absolute; inset: 0; z-index: 2; pointer-events: none;
+    background: linear-gradient(180deg, rgba(7, 12, 26, .72) 0%, rgba(7, 12, 26, .1) 30%, rgba(7, 12, 26, .06) 44%, rgba(7, 12, 26, .78) 74%, rgba(7, 12, 26, .96) 100%);
+  }
+  .ob-guide {
+    position: absolute; left: 24px; right: 24px; top: 140px; bottom: 300px; z-index: 5;
+    border: 1.5px solid rgba(255, 255, 255, .42); border-radius: 20px;
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px;
+    padding: 14px 12px; pointer-events: none;
+  }
+  .ob-guide::before, .ob-guide::after {
+    content: ''; position: absolute; width: 22px; height: 22px; border: 2.5px solid rgba(255, 255, 255, .82); border-radius: 6px;
+  }
+  .ob-guide::before { left: -2px; top: -2px; border-right: 0; border-bottom: 0; }
+  .ob-guide::after { right: -2px; bottom: -2px; border-left: 0; border-top: 0; }
+  .ob-guide-pick { justify-content: center; gap: 16px; }
+  .ob-guide-tip {
+    font-size: 12.5px; font-weight: 700; color: #fff; background: rgba(13, 20, 40, .58);
+    padding: 6px 12px; border-radius: 999px; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+    line-height: 1.35; text-align: center;
+  }
+  .ob-upload {
+    pointer-events: auto; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    min-height: 54px; padding: 0 24px; border-radius: 999px;
+    background: #fff; color: #1F2A44; font-size: 15.5px; font-weight: 900; letter-spacing: -0.01em;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, .38), 0 0 0 5px rgba(255, 255, 255, .16);
+    transition: transform .12s ease-out;
+  }
+  .ob-upload:active { transform: scale(.96); }
+
+  .ob-bottom {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 6;
+    padding: 0 12px calc(10px + env(safe-area-inset-bottom));
+    display: flex; flex-direction: column; gap: 9px;
+  }
+  .ob-strip-cap { font-size: 10.5px; font-weight: 800; color: rgba(255, 255, 255, .78); padding: 0 3px; letter-spacing: -0.01em; }
+  .ob-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .ob-sample {
+    border-radius: 13px; overflow: hidden; background: rgba(255, 255, 255, .1);
+    border: 1.5px solid rgba(255, 255, 255, .22); text-align: center; padding: 0 0 5px;
+    transition: transform .12s ease-out, border-color .15s ease;
+  }
+  .ob-sample:active { transform: scale(.96); border-color: #FFB39E; }
+  .ob-sample img { display: block; width: 100%; height: 52px; object-fit: cover; }
+  .ob-sample span {
+    display: block; margin-top: 4px; padding: 0 3px; font-size: 9.5px; font-weight: 800;
+    color: #fff; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .ob-shutter-row { display: flex; align-items: center; justify-content: center; padding: 2px 0; }
+  .ob-shutter {
+    width: 68px; height: 68px; border-radius: 50%; background: #fff;
+    box-shadow: 0 0 0 5px rgba(255, 255, 255, .28), 0 8px 22px rgba(0, 0, 0, .42);
+    display: grid; place-items: center; transition: transform .1s ease-out;
+  }
+  .ob-shutter::after { content: ''; width: 54px; height: 54px; border-radius: 50%; border: 2px solid #1F2A44; opacity: .22; }
+  .ob-shutter:active { transform: scale(.92); }
+  .ob-link {
+    align-self: center; min-height: 34px; padding: 0 14px;
+    font-size: 11.5px; font-weight: 800; color: rgba(255, 255, 255, .72);
+    text-decoration: underline; text-underline-offset: 3px;
+  }
+
+  /* --- composer: full-screen photo background + translucent sheet --- */
+  .ob-compose, .ob-done { background: #0D1528; }
+  .ob-photo-bg { position: absolute; inset: 0; z-index: 0; overflow: hidden; background: #0D1528; }
+  .ob-photo-bg img {
+    position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+    object-fit: cover; object-position: center;
+  }
+  .ob-photo-scrim {
+    position: absolute; inset: 0; z-index: 1; pointer-events: none;
+    -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
+    background: linear-gradient(180deg, rgba(8, 13, 28, .26) 0%, rgba(8, 13, 28, .06) 34%, rgba(8, 13, 28, .52) 58%, rgba(8, 13, 28, .86) 100%);
+  }
+  .ob-sheet {
+    position: absolute; left: 10px; right: 10px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 8;
+    background: rgba(17, 25, 47, .74);
+    -webkit-backdrop-filter: blur(18px) saturate(1.25); backdrop-filter: blur(18px) saturate(1.25);
+    border: 1px solid rgba(255, 255, 255, .16); border-radius: 26px;
+    padding: 16px 16px 12px; color: #fff;
+    box-shadow: 0 18px 44px rgba(4, 8, 20, .5);
+    animation: obSheetUp .34s cubic-bezier(.2, .9, .25, 1) both;
+  }
+  .ob-badges { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .ob-role-badge {
+    display: inline-flex; align-items: center; gap: 4px; min-height: 27px; padding: 0 10px;
+    border-radius: 999px; font-size: 11px; font-weight: 900; letter-spacing: -0.01em; white-space: nowrap;
+  }
+  .ob-role-badge.role-columbus { background: rgba(46, 158, 142, .28); color: #9BE7D8; border: 1px solid rgba(143, 224, 208, .42); }
+  .ob-role-badge.role-prophet { background: rgba(217, 130, 43, .26); color: #FFD3A0; border: 1px solid rgba(255, 190, 120, .44); }
+  .ob-not-saved {
+    display: inline-flex; align-items: center; min-height: 24px; padding: 0 8px; border-radius: 999px;
+    font-size: 10px; font-weight: 800; color: rgba(255, 255, 255, .64); border: 1px solid rgba(255, 255, 255, .2);
+  }
+  .ob-sheet h2 { font-size: 20px; font-weight: 900; letter-spacing: -0.02em; line-height: 1.25; margin-top: 10px; }
+  .ob-field { margin-top: 10px; }
+  .ob-field label { display: block; font-size: 11px; font-weight: 800; color: rgba(255, 255, 255, .66); margin-bottom: 5px; }
+  .ob-field input {
+    width: 100%; min-height: 46px; border-radius: 13px; border: 1.5px solid rgba(255, 255, 255, .16);
+    background: rgba(255, 255, 255, .1); color: #fff; padding: 0 13px;
+    font-family: inherit; font-size: 15px; font-weight: 700; outline: none;
+    -webkit-appearance: none; appearance: none;
+  }
+  .ob-field input::placeholder { color: rgba(255, 255, 255, .48); font-weight: 600; }
+  .ob-field input:focus { border-color: #FFB39E; background: rgba(255, 255, 255, .16); }
+  .ob-primary {
+    display: flex; width: 100%; align-items: center; justify-content: center; gap: 6px;
+    min-height: 54px; margin-top: 12px; padding: 0 14px; border-radius: 16px;
+    background: linear-gradient(135deg, #EE6E5C 0%, #D94E41 55%, #C4402F 100%);
+    color: #fff; font-size: 16px; font-weight: 900; letter-spacing: -0.01em; text-align: center;
+    box-shadow: 0 10px 24px rgba(217, 78, 65, .38);
+    transition: transform .12s ease-out;
+  }
+  .ob-primary:active { transform: scale(.97); }
+  .ob-textbtn {
+    display: block; width: 100%; min-height: 40px; padding: 0 12px;
+    font-size: 12.5px; font-weight: 800; color: rgba(255, 255, 255, .72); text-align: center;
+  }
+
+  /* --- celebration (done) --- */
+  .ob-done-bg img { filter: blur(7px) saturate(1.08); transform: scale(1.06); }
+  .ob-done-scrim {
+    position: absolute; inset: 0; z-index: 1; pointer-events: none;
+    background: radial-gradient(ellipse at 50% 28%, rgba(255, 170, 120, .18), rgba(8, 13, 28, .62) 56%, rgba(8, 13, 28, .9) 100%);
+  }
+  .ob-done-wrap {
+    position: absolute; inset: 0; z-index: 8; display: flex; align-items: center; justify-content: center;
+    padding: calc(74px + env(safe-area-inset-top)) 16px calc(18px + env(safe-area-inset-bottom));
+  }
+  .ob-done-card {
+    position: relative; width: 100%; max-width: 380px;
+    background: linear-gradient(180deg, #FFF9F1 0%, #FFF1E2 100%);
+    border-radius: 28px; padding: 28px 18px 16px; text-align: center;
+    border: 2px solid rgba(230, 140, 90, .55);
+    box-shadow: 0 22px 54px rgba(5, 10, 24, .55), 0 0 0 6px rgba(255, 208, 150, .12);
+    animation: obCardIn .42s cubic-bezier(.2, 1.15, .3, 1) both;
+  }
+  .ob-stamp {
+    position: absolute; top: -20px; right: 10px; transform: rotate(-9deg);
+    background: linear-gradient(135deg, #FFE7B8 0%, #FFC46B 100%);
+    color: #8A341F; border: 3px double #D94E41; border-radius: 14px;
+    padding: 6px 13px; font-size: 16px; font-weight: 900; letter-spacing: -0.01em; white-space: nowrap;
+    box-shadow: 0 8px 18px rgba(217, 78, 65, .28);
+    animation: obStampIn .62s cubic-bezier(.2, 1.6, .35, 1) both;
+  }
+  .ob-done-ico {
+    width: 64px; height: 64px; margin: 0 auto 10px; border-radius: 20px;
+    background: linear-gradient(135deg, #FFB36B 0%, #E4574A 100%);
+    display: grid; place-items: center; font-size: 34px; line-height: 1;
+    box-shadow: 0 10px 22px rgba(217, 78, 65, .32);
+  }
+  .ob-done-ico.ob-done-ico-prophet { background: linear-gradient(135deg, #FFD27D 0%, #D9822B 100%); box-shadow: 0 10px 22px rgba(217, 130, 43, .34); }
+  .ob-done-title { font-size: 23px; font-weight: 900; color: var(--navy); letter-spacing: -0.02em; line-height: 1.25; }
+  .ob-done-body { font-size: 14px; font-weight: 700; color: #4A3B33; line-height: 1.5; margin-top: 6px; }
+  .ob-done-note { font-size: 11.5px; font-weight: 700; color: #8B7A6E; margin-top: 5px; }
+  .ob-done-preview {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left;
+    background: rgba(31, 42, 68, .06); border-radius: 12px; padding: 9px 12px; margin-top: 12px;
+  }
+  .ob-done-preview strong { font-size: 13.5px; font-weight: 900; color: var(--navy); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .ob-done-preview span { font-size: 11.5px; color: var(--muted); font-weight: 600; line-height: 1.4; }
+  .ob-prompt { font-size: 12.5px; font-weight: 800; color: #7A4A32; margin-top: 13px; }
+  .ob-done-card .ob-primary { margin-top: 10px; }
+  .ob-secondary {
+    display: flex; width: 100%; align-items: center; justify-content: center;
+    min-height: 46px; margin-top: 8px; border-radius: 14px;
+    background: rgba(31, 42, 68, .08); color: var(--navy); font-size: 13.5px; font-weight: 800;
+    transition: transform .12s ease-out;
+  }
+  .ob-secondary:active { transform: scale(.97); }
+
+  @keyframes obFade { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes obFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+  @keyframes obSoft { 0%, 100% { opacity: .78; } 50% { opacity: 1; } }
+  @keyframes obBlink { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+  @keyframes obLoad { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  @keyframes obSheetUp { from { transform: translateY(34px); opacity: .5; } to { transform: translateY(0); opacity: 1; } }
+  @keyframes obCardIn {
+    from { transform: translateY(18px) scale(.94); opacity: 0; }
+    to { transform: translateY(0) scale(1); opacity: 1; }
+  }
+  @keyframes obStampIn {
+    0% { transform: rotate(-22deg) scale(2.2); opacity: 0; }
+    58% { transform: rotate(-6deg) scale(.92); opacity: 1; }
+    78% { transform: rotate(-10deg) scale(1.06); opacity: 1; }
+    100% { transform: rotate(-9deg) scale(1); opacity: 1; }
+  }
 
   @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
   @keyframes sheetUp { from { transform: translateX(-50%) translateY(46px); opacity: .5; } to { transform: translateX(-50%) translateY(0); opacity: 1; } }
@@ -721,7 +966,7 @@
     <div class="xp-row">
       <div class="xp-track" aria-hidden="true"><div class="xp-fill" id="xpFill"></div></div>
       <span class="xp-label" id="xpLabel">0 / 60 XP</span>
-      <button type="button" class="tut-pill" data-action="tut-open" aria-label="튜토리얼 다시 보기"><span class="tut-q">?</span>튜토리얼</button>
+      <button type="button" class="ob-pill" data-action="ob-open" aria-label="체험 다시 보기"><span class="ob-q">?</span> 체험</button>
       <button type="button" class="booster-pill" id="boosterPill" data-action="booster-open" hidden>🔥 2배 23:59:59</button>
     </div>
   </header>
@@ -780,10 +1025,7 @@
 <div id="modalRoot" hidden></div>
 <div id="stampRoot" aria-hidden="true"></div>
 <div id="toastRoot" role="status" aria-live="polite"></div>
-<div id="tutRing" aria-hidden="true" hidden></div>
-<div id="tutCoach" class="tut-coach" role="dialog" aria-label="튜토리얼 안내" hidden></div>
-<div id="tutWelcomeRoot" hidden></div>
-<div id="tutFinishRoot" hidden></div>
+<div id="obOverlay" class="ob-overlay" role="dialog" aria-modal="true" aria-label="동네 한 컷 체험" hidden></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script>
@@ -918,7 +1160,7 @@
   const K = {
     starter: 'dhk2:starter', unlocked: 'dhk2:unlocked', xp: 'dhk2:xp', booster: 'dhk2:booster',
     badges: 'dhk2:badges', spots: 'dhk2:spots', invited: 'dhk2:invited', lv2: 'dhk2:lv2',
-    tutDone: 'dhk2:tutDone'
+    obDone: 'dhk2:obDone'
   };
 
   /* ================= state ================= */
@@ -1606,9 +1848,9 @@
 
   function renderSheet() {
     const root = $('#sheetRoot');
-    if (!ui.sheetSpot) { root.hidden = true; root.innerHTML = ''; tutNotify(); return; }
+    if (!ui.sheetSpot) { root.hidden = true; root.innerHTML = ''; return; }
     const sp = findSpot(ui.sheetSpot);
-    if (!sp) { ui.sheetSpot = null; root.hidden = true; root.innerHTML = ''; tutNotify(); return; }
+    if (!sp) { ui.sheetSpot = null; root.hidden = true; root.innerHTML = ''; return; }
     const locked = S.unlocked.indexOf(sp.zone) === -1;
     const chipTxt = ZONES[sp.zone].name + (locked ? ' · 🔒' : '');
     const roleStamp = sp.role === 'prophet'
@@ -1636,7 +1878,6 @@
       sheetActions(sp, locked) +
       '</div></div></div>';
     root.hidden = false;
-    tutNotify();
   }
 
   function openSheet(id) {
@@ -1654,13 +1895,12 @@
     ui.modal = null; ui.inviteStep = 1;
     const root = $('#modalRoot'); root.hidden = true; root.innerHTML = '';
     syncScrollLock(); syncPickMarker();
-    tutNotify();
   }
   function resetForm() { ui.form = { title: '', memo: '' }; }
 
   function renderModal() {
     const root = $('#modalRoot');
-    if (!ui.modal) { root.hidden = true; root.innerHTML = ''; tutNotify(); return; }
+    if (!ui.modal) { root.hidden = true; root.innerHTML = ''; return; }
     let html = '';
     const t = ui.modal.type;
     if (t === 'lv2') html = lv2ModalHTML();
@@ -1671,7 +1911,6 @@
     else if (t === 'roles') html = rolesModalHTML();
     root.innerHTML = html;
     root.hidden = false;
-    tutNotify();
   }
 
   function lv2ModalHTML() {
@@ -1897,15 +2136,6 @@
     if (viaInvite) toast('🌫️ 안개가 걷혔어요 — ' + ZONES[zone].name + ' 오픈!');
     vibrate(40);
     showStamp({ role: 'columbus', title: '🌫️ 안개 걷힘!', sub: ZONES[zone].name + ' 오픈 — 이제 활동할 수 있어요' });
-    if (tut.active && tut.phase === 'step' && tut.step === 4) {
-      tut.awaitFog = true;
-      clearTimeout(tut.pendingTimer);
-      tut.pendingTimer = setTimeout(function () {
-        tut.awaitFog = false;
-        if (tut.active && tut.phase === 'step' && tut.step === 4) tutSetStep(5);
-      }, 1600);
-      tutNotify();
-    }
   }
 
   function simulateInvite() {
@@ -1935,8 +2165,7 @@
     renderAll();
     fitAllSpots();
     toast('🧪 처음 상태로 초기화했어요!');
-    tutEndUi();
-    setTimeout(function () { if (!tut.active && !tutIsDone()) tutOpen(); }, 450);
+    setTimeout(function () { if (!OB.active && !obIsDone()) obOpen(false); }, 450);
   }
 
   /* photo modal helpers */
@@ -2088,7 +2317,6 @@
       vibrate(40);
       showStamp({ role: 'columbus', title: '최초 콜럼버스!', xp: res });
       handleLevelUp(res);
-      if (tut.active && tut.phase === 'step' && tut.step === 3) tutSetStep(4);
       return;
     }
     if (m.kind === 'pioneer') {
@@ -2104,17 +2332,6 @@
       vibrate(40);
       showStamp({ role: 'pioneer', title: '개척 완료!', xp: res });
       handleLevelUp(res);
-      if (tut.active && tut.phase === 'step' && tut.step === 4) {
-        tut.pioneerDone = true;
-        tut.lv2Expected = !!(res.before.lv < 2 && res.after.lv >= 2);
-        if (S.unlocked.indexOf('pyeongsan') !== -1) {
-          clearTimeout(tut.pendingTimer);
-          tut.pendingTimer = setTimeout(function () {
-            if (tut.active && tut.phase === 'step' && tut.step === 4 && S.unlocked.indexOf('pyeongsan') !== -1) tutSetStep(5);
-          }, 1000);
-        }
-        tutNotify();
-      }
       return;
     }
     if (m.kind === 'challenge') {
@@ -2157,480 +2374,429 @@
     toastTimer = setTimeout(function () { el.classList.remove('show'); }, ms || 2300);
   }
 
-  /* ================= interactive tutorial (5-step guided coach) ================= */
-  const TUT_STEPS = 5;
-  const TUT_TITLES = {
-    1: '잠긴 동네 구경해 보기',
-    2: "우리 동네 '예언' 공감하기",
-    3: '콜럼버스 1등 직찍 (+50 XP)',
-    4: '개척 직찍으로 Lv.2 달성!',
-    5: '나·루터 4컷 연동 확인'
+  /* ================= 2-round cinematic sandbox onboarding ================= */
+  const OB_SCENES = [
+    { key: 'park', label: '외산공원 야경', svg:
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 900" preserveAspectRatio="xMidYMid slice">' +
+      '<defs>' +
+      '<linearGradient id="pkSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0B1430"/><stop offset=".5" stop-color="#1B2B52"/><stop offset="1" stop-color="#33486F"/></linearGradient>' +
+      '<linearGradient id="pkWalk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#31456F"/><stop offset="1" stop-color="#1A2949"/></linearGradient>' +
+      '<radialGradient id="pkMoonGlow" cx=".72" cy=".23" r=".32"><stop offset="0" stop-color="#FFE7B0" stop-opacity=".8"/><stop offset=".38" stop-color="#FFD98A" stop-opacity=".22"/><stop offset="1" stop-color="#FFD98A" stop-opacity="0"/></radialGradient>' +
+      '<radialGradient id="pkLamp" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFF3C4" stop-opacity=".95"/><stop offset=".4" stop-color="#FFD98A" stop-opacity=".42"/><stop offset="1" stop-color="#FFD98A" stop-opacity="0"/></radialGradient>' +
+      '</defs>' +
+      '<rect width="600" height="900" fill="url(#pkSky)"/>' +
+      '<g fill="#FFFFFF"><circle cx="70" cy="90" r="1.6" opacity=".8"/><circle cx="150" cy="150" r="1.2" opacity=".6"/><circle cx="240" cy="70" r="1.5" opacity=".7"/><circle cx="330" cy="140" r="1.1" opacity=".6"/><circle cx="510" cy="80" r="1.6" opacity=".7"/><circle cx="540" cy="180" r="1.2" opacity=".55"/><circle cx="40" cy="230" r="1.3" opacity=".5"/><circle cx="110" cy="300" r="1.1" opacity=".45"/></g>' +
+      '<circle cx="432" cy="207" r="220" fill="url(#pkMoonGlow)"/><circle cx="432" cy="205" r="46" fill="#FFF1C2"/><circle cx="450" cy="192" r="40" fill="#1B2B52" opacity=".16"/>' +
+      '<path d="M0 520 Q140 470 300 505 T600 490 V900 H0Z" fill="#101D36"/><path d="M0 590 Q170 548 330 578 T600 562 V900 H0Z" fill="#162746"/>' +
+      '<ellipse cx="140" cy="430" rx="110" ry="130" fill="#0C1A30"/><ellipse cx="52" cy="560" rx="120" ry="150" fill="#0A162A"/><ellipse cx="560" cy="500" rx="110" ry="150" fill="#0C1A30"/>' +
+      '<rect x="132" y="558" width="16" height="150" rx="4" fill="#081224"/>' +
+      '<path d="M0 900 L120 640 Q300 600 480 640 L600 900Z" fill="url(#pkWalk)"/>' +
+      '<ellipse cx="150" cy="700" rx="150" ry="120" fill="#FFD98A" opacity=".14"/>' +
+      '<rect x="146" y="380" width="8" height="320" rx="4" fill="#0A142A"/><rect x="130" y="360" width="40" height="10" rx="5" fill="#0A142A"/>' +
+      '<circle cx="150" cy="352" r="120" fill="url(#pkLamp)"/><ellipse cx="150" cy="356" rx="16" ry="13" fill="#FFE9B0"/>' +
+      '<rect x="290" y="642" width="200" height="14" rx="5" fill="#6E4F37"/><rect x="290" y="666" width="200" height="14" rx="5" fill="#84603F"/><rect x="290" y="696" width="200" height="12" rx="5" fill="#5E432F"/>' +
+      '<rect x="304" y="708" width="10" height="44" rx="3" fill="#2A1E16"/><rect x="466" y="708" width="10" height="44" rx="3" fill="#2A1E16"/><rect x="290" y="614" width="200" height="10" rx="5" fill="#7A573B"/>' +
+      '<path d="M282 640 q10 -34 32 -40 M498 640 q-10 -34 -32 -40" stroke="#6E4F37" stroke-width="10" fill="none" stroke-linecap="round"/>' +
+      '<g fill="#FFD98A"><circle cx="260" cy="540" r="4" opacity=".85"/><circle cx="336" cy="590" r="3" opacity=".7"/><circle cx="410" cy="500" r="3.5" opacity=".75"/><circle cx="212" cy="620" r="3" opacity=".65"/><circle cx="520" cy="560" r="4" opacity=".6"/><circle cx="74" cy="500" r="3" opacity=".55"/></g>' +
+      '<g fill="#0A1528"><path d="M0 900 V840 q30 -40 60 -10 q20 -26 44 2 V900Z"/><path d="M600 900 V830 q-34 -36 -62 -6 q-22 -24 -42 4 V900Z"/></g>' +
+      '</svg>' },
+    { key: 'mist', label: '징검다리 물안개', svg:
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 900" preserveAspectRatio="xMidYMid slice">' +
+      '<defs>' +
+      '<linearGradient id="miSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#B9D3E3"/><stop offset=".45" stop-color="#E4EDEE"/><stop offset="1" stop-color="#A7C4D2"/></linearGradient>' +
+      '<linearGradient id="miWater" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#B7D1DC"/><stop offset=".5" stop-color="#93B4C5"/><stop offset="1" stop-color="#6D93A8"/></linearGradient>' +
+      '<radialGradient id="miSun" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFF6DC" stop-opacity=".95"/><stop offset=".45" stop-color="#FFE9B8" stop-opacity=".45"/><stop offset="1" stop-color="#FFE9B8" stop-opacity="0"/></radialGradient>' +
+      '<linearGradient id="miMist" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0"/><stop offset=".5" stop-color="#FFFFFF" stop-opacity=".72"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient>' +
+      '</defs>' +
+      '<rect width="600" height="900" fill="url(#miSky)"/>' +
+      '<circle cx="170" cy="236" r="170" fill="url(#miSun)"/><circle cx="170" cy="232" r="44" fill="#FFF7E2"/>' +
+      '<path d="M0 420 Q120 360 250 404 T600 380 V520 H0Z" fill="#A9C5D3" opacity=".7"/><path d="M0 470 Q160 420 320 462 T600 440 V560 H0Z" fill="#8FB1C3" opacity=".6"/>' +
+      '<rect y="500" width="600" height="400" fill="url(#miWater)"/><rect y="360" width="600" height="190" fill="url(#miMist)"/>' +
+      '<path d="M0 500 H600" stroke="#FFFFFF" stroke-width="6" opacity=".5"/>' +
+      '<g fill="#FFFFFF"><ellipse cx="140" cy="520" rx="220" ry="34" opacity=".55"/><ellipse cx="470" cy="560" rx="240" ry="40" opacity=".45"/><ellipse cx="260" cy="640" rx="280" ry="42" opacity=".32"/><ellipse cx="430" cy="740" rx="260" ry="46" opacity=".2"/></g>' +
+      '<g fill="#5F7581"><ellipse cx="300" cy="806" rx="92" ry="26"/><ellipse cx="300" cy="796" rx="80" ry="18" fill="#7F949E"/><ellipse cx="306" cy="716" rx="74" ry="22"/><ellipse cx="306" cy="708" rx="64" ry="15" fill="#8196A0"/><ellipse cx="298" cy="640" rx="60" ry="18"/><ellipse cx="298" cy="633" rx="50" ry="12" fill="#8499A2"/><ellipse cx="304" cy="576" rx="48" ry="15"/><ellipse cx="304" cy="570" rx="40" ry="10" fill="#879CA5"/><ellipse cx="300" cy="524" rx="38" ry="12"/><ellipse cx="300" cy="519" rx="31" ry="8" fill="#8BA0A8"/></g>' +
+      '<g stroke="#3E6170" stroke-width="4" stroke-linecap="round" fill="none"><path d="M38 900 Q32 780 48 680"/><path d="M58 900 Q64 800 50 720"/><path d="M80 900 Q84 820 72 760"/><path d="M562 900 Q568 780 552 680"/><path d="M542 900 Q536 800 550 720"/><path d="M520 900 Q516 820 528 760"/></g>' +
+      '<g stroke="#FFFFFF" stroke-width="3" opacity=".35" stroke-linecap="round"><path d="M120 860 H240"/><path d="M360 840 H500"/><path d="M60 780 H190"/><path d="M420 790 H560"/></g>' +
+      '</svg>' },
+    { key: 'bridge', label: '육교 노을', svg:
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 900" preserveAspectRatio="xMidYMid slice">' +
+      '<defs>' +
+      '<linearGradient id="brSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#27305C"/><stop offset=".34" stop-color="#7A4A66"/><stop offset=".58" stop-color="#D9604C"/><stop offset=".8" stop-color="#F7B267"/><stop offset="1" stop-color="#FFD79B"/></linearGradient>' +
+      '<radialGradient id="brSun" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFF2CC" stop-opacity=".95"/><stop offset=".4" stop-color="#FFD58A" stop-opacity=".45"/><stop offset="1" stop-color="#FFD58A" stop-opacity="0"/></radialGradient>' +
+      '<linearGradient id="brRoad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2A2E48"/><stop offset="1" stop-color="#141830"/></linearGradient>' +
+      '</defs>' +
+      '<rect width="600" height="900" fill="url(#brSky)"/>' +
+      '<g fill="#FFE3C9" opacity=".45"><ellipse cx="140" cy="300" rx="130" ry="14"/><ellipse cx="470" cy="250" rx="110" ry="12"/><ellipse cx="330" cy="360" rx="150" ry="12"/><ellipse cx="90" cy="420" rx="100" ry="10"/></g>' +
+      '<circle cx="300" cy="560" r="200" fill="url(#brSun)"/><circle cx="300" cy="552" r="62" fill="#FFE9B5"/>' +
+      '<path d="M0 640 L70 600 L110 620 L160 580 L210 616 L260 588 L310 622 L370 586 L420 618 L480 590 L540 624 L600 598 V700 H0Z" fill="#3B3054" opacity=".85"/>' +
+      '<rect y="668" width="600" height="232" fill="url(#brRoad)"/>' +
+      '<rect x="120" y="560" width="26" height="340" fill="#171B2E"/><rect x="454" y="560" width="26" height="340" fill="#171B2E"/>' +
+      '<rect y="470" width="600" height="46" fill="#1B2036"/><rect y="456" width="600" height="8" fill="#262B46"/><rect y="448" width="600" height="9" fill="#1B2036"/>' +
+      '<g stroke="#1B2036" stroke-width="6"><line x1="24" y1="448" x2="24" y2="456"/><line x1="72" y1="448" x2="72" y2="456"/><line x1="120" y1="448" x2="120" y2="456"/><line x1="168" y1="448" x2="168" y2="456"/><line x1="216" y1="448" x2="216" y2="456"/><line x1="264" y1="448" x2="264" y2="456"/><line x1="312" y1="448" x2="312" y2="456"/><line x1="360" y1="448" x2="360" y2="456"/><line x1="408" y1="448" x2="408" y2="456"/><line x1="456" y1="448" x2="456" y2="456"/><line x1="504" y1="448" x2="504" y2="456"/><line x1="552" y1="448" x2="552" y2="456"/></g>' +
+      '<rect y="516" width="600" height="8" fill="#101425" opacity=".55"/>' +
+      '<g fill="#171B2E"><circle cx="386" cy="430" r="10"/><rect x="377" y="440" width="18" height="52" rx="5"/><rect x="374" y="490" width="7" height="40"/><rect x="391" y="490" width="7" height="40"/><rect x="150" y="512" width="20" height="110" rx="2"/></g>' +
+      '<g fill="#FFB36B"><circle cx="60" cy="530" r="3" opacity=".8"/><circle cx="530" cy="520" r="3" opacity=".7"/><circle cx="240" cy="540" r="2.4" opacity=".6"/></g>' +
+      '<g stroke="#171B2E" stroke-width="3" fill="none" opacity=".8"><path d="M430 140 q16 -12 32 0 q16 -12 32 0"/><path d="M120 190 q12 -9 24 0 q12 -9 24 0"/></g>' +
+      '</svg>' },
+    { key: 'alley', label: '동네 골목길', svg:
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 900" preserveAspectRatio="xMidYMid slice">' +
+      '<defs>' +
+      '<linearGradient id="alSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1C2748"/><stop offset=".45" stop-color="#3E3F68"/><stop offset=".75" stop-color="#8A5E64"/><stop offset="1" stop-color="#C98465"/></linearGradient>' +
+      '<linearGradient id="alFloor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#39435F"/><stop offset="1" stop-color="#1A2238"/></linearGradient>' +
+      '<radialGradient id="alLamp" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFF0BE" stop-opacity=".92"/><stop offset=".4" stop-color="#FFD98A" stop-opacity=".4"/><stop offset="1" stop-color="#FFD98A" stop-opacity="0"/></radialGradient>' +
+      '<linearGradient id="alWin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE3A6"/><stop offset="1" stop-color="#FFB95E"/></linearGradient>' +
+      '</defs>' +
+      '<rect width="600" height="900" fill="url(#alSky)"/>' +
+      '<g fill="#FFFFFF" opacity=".7"><circle cx="88" cy="82" r="1.5"/><circle cx="220" cy="54" r="1.2"/><circle cx="500" cy="96" r="1.6"/><circle cx="420" cy="44" r="1.1"/></g>' +
+      '<rect x="248" y="238" width="104" height="300" fill="#212A46"/>' +
+      '<g fill="url(#alWin)" opacity=".9"><rect x="260" y="258" width="20" height="24" rx="2"/><rect x="290" y="258" width="20" height="24" rx="2"/><rect x="320" y="258" width="20" height="24" rx="2"/><rect x="260" y="300" width="20" height="24" rx="2" opacity=".55"/><rect x="290" y="300" width="20" height="24" rx="2"/><rect x="320" y="300" width="20" height="24" rx="2" opacity=".7"/><rect x="260" y="342" width="20" height="24" rx="2"/><rect x="290" y="342" width="20" height="24" rx="2" opacity=".45"/><rect x="320" y="342" width="20" height="24" rx="2"/><rect x="260" y="384" width="20" height="24" rx="2" opacity=".7"/><rect x="290" y="384" width="20" height="24" rx="2"/><rect x="320" y="384" width="20" height="24" rx="2" opacity=".5"/></g>' +
+      '<path d="M0 150 L0 620 L180 560 L180 300 L120 200 L60 240Z" fill="#18213B"/><path d="M600 140 L600 620 L420 560 L420 290 L480 196 L546 236Z" fill="#141D35"/>' +
+      '<g fill="url(#alWin)"><rect x="34" y="330" width="46" height="54" rx="4"/><rect x="110" y="372" width="40" height="48" rx="4" opacity=".55"/><rect x="38" y="430" width="44" height="50" rx="4" opacity=".7"/><rect x="512" y="318" width="50" height="58" rx="4"/><rect x="452" y="380" width="42" height="50" rx="4" opacity=".6"/><rect x="516" y="424" width="46" height="50" rx="4" opacity=".8"/></g>' +
+      '<g stroke="#0E1528" stroke-width="4" fill="none" opacity=".85"><path d="M0 210 Q180 250 300 214 T600 198"/><path d="M0 250 Q220 290 360 246 T600 244"/></g>' +
+      '<rect y="520" width="600" height="380" fill="url(#alFloor)"/>' +
+      '<path d="M250 530 H350 L540 900 H60Z" fill="#2F3A57" opacity=".85"/>' +
+      '<rect x="474" y="330" width="9" height="420" rx="4" fill="#0C1327"/><path d="M478 332 q-30 0 -50 -14" stroke="#0C1327" stroke-width="8" fill="none" stroke-linecap="round"/>' +
+      '<circle cx="424" cy="316" r="130" fill="url(#alLamp)"/><ellipse cx="424" cy="318" rx="17" ry="12" fill="#FFE9B0"/>' +
+      '<ellipse cx="390" cy="800" rx="210" ry="90" fill="#FFD98A" opacity=".14"/>' +
+      '<g><rect x="196" y="700" width="34" height="30" rx="4" fill="#5C4534"/><ellipse cx="213" cy="690" rx="30" ry="24" fill="#2F5A4A"/><ellipse cx="190" cy="704" rx="16" ry="14" fill="#284C40"/><rect x="340" y="724" width="42" height="34" rx="4" fill="#4F3A2D"/><ellipse cx="361" cy="708" rx="34" ry="28" fill="#2C5344"/></g>' +
+      '<g fill="#FFD98A"><circle cx="150" cy="620" r="3.5" opacity=".65"/><circle cx="470" cy="600" r="3" opacity=".6"/><circle cx="300" cy="660" r="2.8" opacity=".55"/><circle cx="540" cy="700" r="3.4" opacity=".5"/></g>' +
+      '</svg>' }
+  ];
+  OB_SCENES.forEach(function (s) {
+    s.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s.svg);
+    delete s.svg;
+  });
+
+  const OB = {
+    active: false, step: 'idle', photo: null,
+    form: { title: '', memo: '' },
+    splashTimer: null, stream: null, videoLive: false, camToken: 0
   };
-  const tut = {
-    active: false, phase: 'off', step: 1, sub: '', key: '', pannedKey: '', scrollAt: 0,
-    syncTimer: null, loopTimer: null, pendingTimer: null,
-    awaitFog: false, pioneerDone: false, lv2Expected: false, lv2Seen: false, lockedViewed: false
-  };
 
-  function tutIsDone() { try { return localStorage.getItem(K.tutDone) === '1'; } catch (e) { return false; } }
-  function tutSaveDone() { try { localStorage.setItem(K.tutDone, '1'); } catch (e) {} }
+  function obIsDone() { try { return localStorage.getItem(K.obDone) === '1'; } catch (e) { return false; } }
+  function obMarkDone() { try { localStorage.setItem(K.obDone, '1'); } catch (e) {} }
+  function obScene(key) { return OB_SCENES.find(function (s) { return s.key === key; }) || OB_SCENES[0]; }
 
-  function tutClearTimers() {
-    if (tut.pendingTimer) { clearTimeout(tut.pendingTimer); tut.pendingTimer = null; }
-    tut.awaitFog = false;
-  }
-  function tutStopLoop() {
-    if (tut.loopTimer) { clearInterval(tut.loopTimer); tut.loopTimer = null; }
-  }
-  function tutStartLoop() {
-    tutStopLoop();
-    tut.loopTimer = setInterval(tutSync, 90);
+  function obStopCamera() {
+    OB.camToken++;
+    OB.videoLive = false;
+    if (OB.stream) {
+      try { OB.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+      OB.stream = null;
+    }
   }
 
-  function tutHideOverlays() {
-    const w = $('#tutWelcomeRoot'); if (w) { w.hidden = true; w.innerHTML = ''; }
-    const f = $('#tutFinishRoot'); if (f) { f.hidden = true; f.innerHTML = ''; }
-    const c = $('#tutCoach'); if (c) { c.hidden = true; c.innerHTML = ''; }
-    const r = $('#tutRing'); if (r) r.hidden = true;
+  function obStartCamera() {
+    obStopCamera();
+    const token = OB.camToken;
+    try {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+      navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false })
+        .then(function (stream) {
+          if (!OB.active || OB.step !== 'r1-camera' || token !== OB.camToken) {
+            try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+            return;
+          }
+          OB.stream = stream;
+          const v = $('#obVideo');
+          if (!v) { obStopCamera(); return; }
+          try { v.srcObject = stream; } catch (e) {}
+          v.hidden = false;
+          try { const pr = v.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
+          OB.videoLive = true;
+        })
+        .catch(function () { OB.videoLive = false; });
+    } catch (e) {}
   }
 
-  function tutOpen() {
-    tutClearTimers();
-    tutStopLoop();
+  function obTopHTML(stepTxt) {
+    return '<div class="ob-top">' +
+      '<span class="ob-step">' + stepTxt + '</span>' +
+      '<span class="ob-demo">체험용 · 실제 저장 안 됨</span>' +
+      '<button type="button" class="ob-skip" data-action="ob-skip">건너뛰기</button>' +
+      '</div>';
+  }
+
+  function obSplashHTML() {
+    return '<div class="ob-stage">' +
+      '<section class="ob-screen ob-splash" data-ob-step="splash" role="dialog" aria-label="동네 한 컷 시작">' +
+      '<div class="ob-splash-stars" aria-hidden="true"></div>' +
+      '<div class="ob-splash-horizon" aria-hidden="true"></div>' +
+      '<button type="button" class="ob-skip ob-splash-skip" data-action="ob-splash-skip">건너뛰기</button>' +
+      '<div class="ob-splash-main">' +
+      '<div class="ob-compass" aria-hidden="true">🧭</div>' +
+      '<h1 class="ob-splash-title">동네 한 컷</h1>' +
+      '<p class="ob-splash-tag">동네의 콜럼버스가 되어 보세요!</p>' +
+      '<p class="ob-splash-sub">광고 없는 진짜 우리 동네 순간 · 직찍으로 남기는 내 기록</p>' +
+      '</div>' +
+      '<div class="ob-splash-load" aria-hidden="true"><i></i></div>' +
+      '<p class="ob-splash-hint">탭해서 바로 시작</p>' +
+      '</section></div>';
+  }
+
+  function obSampleStripHTML() {
+    return OB_SCENES.map(function (s) {
+      return '<button type="button" class="ob-sample" data-action="ob-sample" data-key="' + s.key + '">' +
+        '<img src="' + s.src + '" alt="' + esc(s.label) + ' 샘플 사진">' +
+        '<span>' + esc(s.label) + '</span></button>';
+    }).join('');
+  }
+
+  function obCameraHTML(round) {
+    const isR1 = round === 'r1';
+    const stepTxt = isR1 ? '1/2 · 🧭 콜럼버스 체험' : '2/2 · 🔮 예언자 체험';
+    const fb = obScene(isR1 ? 'park' : 'alley').src;
+    const center = isR1
+      ? '<span class="ob-guide-tip">눈앞의 동네 순간을 담아 보세요</span>'
+      : '<span class="ob-guide-tip">미리 찍어 둔 동네 사진을 불러와 찜해 보세요</span>' +
+        '<label class="ob-upload" for="obFileInput">📁 사진 불러오기</label>' +
+        '<input id="obFileInput" class="sr-only" type="file" accept="image/*">';
+    const bottom = isR1
+      ? '<p class="ob-strip-cap">장소 사진을 탭하거나 셔터를 눌러 보세요</p>' +
+        '<div class="ob-strip">' + obSampleStripHTML() + '</div>' +
+        '<div class="ob-shutter-row"><button type="button" class="ob-shutter" data-action="ob-shutter" aria-label="셔터 — 바로 찍기"></button></div>' +
+        '<button type="button" class="ob-link" data-action="ob-skip">지도 먼저 둘러보기</button>'
+      : '<p class="ob-strip-cap">샘플로도 1초 만에 체험할 수 있어요</p>' +
+        '<div class="ob-strip">' + obSampleStripHTML() + '</div>' +
+        '<button type="button" class="ob-link" data-action="ob-skip">지도 먼저 둘러보기</button>';
+    return '<div class="ob-stage">' +
+      '<section class="ob-screen ob-cam" data-ob-step="' + (isR1 ? 'r1-camera' : 'r2-picker') + '" role="dialog" aria-label="' + stepTxt + '">' +
+      '<div class="ob-vf">' +
+      '<img class="ob-vf-img" src="' + fb + '" alt="">' +
+      (isR1 ? '<video class="ob-vf-video" id="obVideo" autoplay playsinline muted hidden></video>' : '') +
+      '<div class="ob-vf-shade"></div>' +
+      '</div>' +
+      obTopHTML(stepTxt) +
+      '<div class="ob-guide' + (isR1 ? '' : ' ob-guide-pick') + '">' + center + '</div>' +
+      '<div class="ob-bottom">' + bottom + '</div>' +
+      '</section></div>';
+  }
+
+  function obComposeHTML(round) {
+    const isR1 = round === 'r1';
+    const stepTxt = isR1 ? '1/2 · 🧭 콜럼버스 체험' : '2/2 · 🔮 예언자 체험';
+    const badge = isR1 ? '🧭 콜럼버스(발견자) 체험' : '🔮 예언자(찜) 체험';
+    const roleCls = isR1 ? 'role-columbus' : 'role-prophet';
+    const btn = isR1 ? '발견 등록해 보기 →' : '예언 등록해 보기 →';
+    const back = isR1 ? '다시 찍기' : '다시 고르기';
+    const backAction = isR1 ? 'ob-retake' : 'ob-repick';
+    const placeholder = isR1 ? '지금 본 순간을 한 줄로 남겨 보세요' : '왜 궁금한지 한 줄로 남겨 보세요';
+    const src = OB.photo ? OB.photo.src : obScene('park').src;
+    return '<div class="ob-stage">' +
+      '<section class="ob-screen ob-compose" data-ob-step="' + (isR1 ? 'r1-compose' : 'r2-compose') + '" role="dialog" aria-label="' + badge + '">' +
+      '<div class="ob-photo-bg"><img class="ob-bg-img" src="' + src + '" alt="체험에 고른 동네 사진"></div>' +
+      '<div class="ob-photo-scrim" aria-hidden="true"></div>' +
+      obTopHTML(stepTxt) +
+      '<div class="ob-sheet">' +
+      '<div class="ob-badges"><span class="ob-role-badge ' + roleCls + '">' + badge + '</span><span class="ob-not-saved">실제 저장 안 됨</span></div>' +
+      '<h2>' + (isR1 ? '발견한 동네 순간을 남겨 보세요' : '궁금한 동네 장소를 찜해 보세요') + '</h2>' +
+      '<div class="ob-field"><label for="obTitle">장소 이름</label>' +
+      '<input id="obTitle" type="text" maxlength="30" value="' + esc(OB.form.title || '') + '" placeholder="우리 동네 숨은 명소" autocomplete="off"></div>' +
+      '<div class="ob-field"><label for="obMemo">한 줄 메모</label>' +
+      '<input id="obMemo" type="text" maxlength="90" value="' + esc(OB.form.memo || '') + '" placeholder="' + placeholder + '" autocomplete="off"></div>' +
+      '<button type="button" class="ob-primary" data-action="ob-submit" data-round="' + round + '">' + btn + '</button>' +
+      '<button type="button" class="ob-textbtn" data-action="' + backAction + '">' + back + '</button>' +
+      '</div>' +
+      '</section></div>';
+  }
+
+  function obDoneHTML(round) {
+    const isR1 = round === 'r1';
+    const stepTxt = isR1 ? '1/2 · 🧭 콜럼버스 체험' : '2/2 · 🔮 예언자 체험';
+    const img = OB.photo ? OB.photo.src : obScene('park').src;
+    const title = isR1 ? '콜럼버스 등록 완료!' : '예언자 등록 완료!';
+    const body = isR1 ? '이곳의 첫 발견자(콜럼버스)가 되셨어요!' : '아직 안 가 본 곳, 궁금한 장소를 먼저 찜하셨어요!';
+    const icon = isR1 ? '🧭' : '🔮';
+    const stamp = isR1 ? '발견 완료!' : '찜 완료!';
+    const icoCls = isR1 ? 'ob-done-ico' : 'ob-done-ico ob-done-ico-prophet';
+    const preview = '<div class="ob-done-preview"><strong>📍 ' + esc(OB.form.title || '우리 동네 숨은 명소') + '</strong>' +
+      (OB.form.memo ? '<span>' + esc(OB.form.memo) + '</span>' : '') + '</div>';
+    const cta = isR1
+      ? '<p class="ob-prompt">그다음엔 예언자 등록을 알아볼까요?</p>' +
+        '<button type="button" class="ob-primary" data-action="ob-to-prophet">예언자 체험하기 →</button>' +
+        '<button type="button" class="ob-secondary" data-action="ob-skip">건너뛰고 지도 보기</button>'
+      : '<button type="button" class="ob-primary" data-action="ob-finish">깨끗한 지도에서 시작하기 →</button>';
+    return '<div class="ob-stage">' +
+      '<section class="ob-screen ob-done" data-ob-step="' + (isR1 ? 'r1-done' : 'r2-done') + '" role="dialog" aria-label="' + title + '">' +
+      '<div class="ob-photo-bg ob-done-bg"><img src="' + img + '" alt=""></div>' +
+      '<div class="ob-done-scrim" aria-hidden="true"></div>' +
+      obTopHTML(stepTxt) +
+      '<div class="ob-done-wrap"><div class="ob-done-card">' +
+      '<div class="ob-stamp">' + stamp + '</div>' +
+      '<div class="' + icoCls + '">' + icon + '</div>' +
+      '<h2 class="ob-done-title">' + title + '</h2>' +
+      '<p class="ob-done-body">' + body + '</p>' +
+      '<p class="ob-done-note">체험용이라 실제 지도·DB에는 저장되지 않았어요.</p>' +
+      preview + cta +
+      '</div></div>' +
+      '</section></div>';
+  }
+
+  function obGo(step) {
+    clearTimeout(OB.splashTimer);
+    OB.splashTimer = null;
+    if (step !== 'r1-camera') obStopCamera();
+    OB.step = step;
+    const root = $('#obOverlay');
+    if (!root) return;
+    if (step === 'splash') {
+      root.innerHTML = obSplashHTML();
+      OB.splashTimer = setTimeout(function () {
+        if (OB.active && OB.step === 'splash') obGo('r1-camera');
+      }, 2200);
+      return;
+    }
+    if (step === 'r1-camera') { root.innerHTML = obCameraHTML('r1'); obStartCamera(); return; }
+    if (step === 'r1-compose') { root.innerHTML = obComposeHTML('r1'); return; }
+    if (step === 'r1-done') { root.innerHTML = obDoneHTML('r1'); vibrate(30); return; }
+    if (step === 'r2-picker') { root.innerHTML = obCameraHTML('r2'); return; }
+    if (step === 'r2-compose') { root.innerHTML = obComposeHTML('r2'); return; }
+    if (step === 'r2-done') { root.innerHTML = obDoneHTML('r2'); vibrate(30); return; }
+  }
+
+  function obOpen(fromHeader) {
+    if (OB.active) return;
     if (ui.modal) closeModal();
     if (ui.sheetSpot) closeSheet();
     exitPickMode();
-    if (ui.tab !== 'map') switchTab('map');
-    tut.active = true; tut.phase = 'welcome'; tut.step = 1; tut.sub = ''; tut.key = ''; tut.pannedKey = '';
-    tut.pioneerDone = false; tut.lv2Expected = false; tut.lv2Seen = false; tut.lockedViewed = false;
-    $('#tutFinishRoot').hidden = true; $('#tutFinishRoot').innerHTML = '';
-    $('#tutCoach').hidden = true; $('#tutCoach').innerHTML = '';
-    $('#tutRing').hidden = true;
-    const root = $('#tutWelcomeRoot');
-    let dots = '';
-    for (let i = 1; i <= TUT_STEPS; i++) dots += '<i></i>';
-    root.innerHTML =
-      '<div class="tut-back" aria-hidden="true"></div>' +
-      '<div class="tut-welcome-card" role="dialog" aria-modal="true" aria-label="동네 한 컷 · 1분 체험">' +
-      '<div class="tut-welcome-ico">🎓</div>' +
-      '<h2 class="tut-welcome-title">동네 한 컷 · 1분 체험</h2>' +
-      '<p class="tut-welcome-sub">딱 5단계만 따라 눌러 보면 룰이 한 번에 익어요!</p>' +
-      '<div class="tut-welcome-dots" aria-hidden="true">' + dots + '</div>' +
-      '<button type="button" class="btn btn-primary block lg" data-action="tut-start">시작하기</button>' +
-      '<button type="button" class="btn btn-soft block" data-action="tut-skip">건너뛰기</button>' +
-      '</div>';
+    OB.active = true;
+    OB.photo = null;
+    OB.form = { title: '', memo: '' };
+    document.body.classList.add('ob-lock');
+    const root = $('#obOverlay');
+    if (!root) return;
     root.hidden = false;
-    try { window.scrollTo({ top: 0, behavior: 'auto' }); } catch (e) {}
+    obGo('splash');
   }
 
-  function tutStart() {
-    if (!tut.active) return;
-    tut.phase = 'step';
-    tut.step = 1; tut.sub = ''; tut.key = ''; tut.pannedKey = '';
-    tut.pioneerDone = false; tut.lv2Expected = false; tut.lv2Seen = false; tut.lockedViewed = false;
-    $('#tutWelcomeRoot').hidden = true; $('#tutWelcomeRoot').innerHTML = '';
-    tutStartLoop();
-    vibrate(20);
-    tutSync();
+  function obCloseToMap(opts) {
+    clearTimeout(OB.splashTimer);
+    OB.splashTimer = null;
+    obStopCamera();
+    OB.active = false;
+    OB.step = 'idle';
+    OB.photo = null;
+    OB.form = { title: '', memo: '' };
+    document.body.classList.remove('ob-lock');
+    const root = $('#obOverlay');
+    if (root) { root.hidden = true; root.innerHTML = ''; }
+    obMarkDone();
+    switchTab('map');
+    if (LH.map) { try { LH.map.invalidateSize(); } catch (e) {} }
+    renderAll();
+    fitAllSpots();
+    if (opts && opts.toast) toast(opts.toast, 3600);
+  }
+  function obFinish() {
+    obCloseToMap({ toast: '🎉 체험 완료! 이제 진짜 첫 한 컷을 남겨 보세요!' });
   }
 
-  function tutEndUi() {
-    tutClearTimers();
-    tutStopLoop();
-    tut.active = false; tut.phase = 'off'; tut.key = '';
-    document.body.classList.remove('tut-step');
-    tutHideOverlays();
+  function obPickSample(key) {
+    const sc = obScene(key);
+    OB.photo = { src: sc.src, key: sc.key };
+    OB.form = { title: sc.label, memo: '' };
+    obGo(OB.step === 'r2-picker' ? 'r2-compose' : 'r1-compose');
   }
 
-  function tutSkip() {
-    tutEndUi();
-    tutSaveDone();
-    toast('튜토리얼을 건너뛰었어요. 상단 <b>? 튜토리얼</b>로 언제든 다시 볼 수 있어요.');
-  }
-
-  function tutComplete() {
-    tutClearTimers();
-    tutStopLoop();
-    tut.phase = 'done'; tut.key = '';
-    document.body.classList.remove('tut-step');
-    tutSaveDone();
-    const c = $('#tutCoach'); c.hidden = true; c.innerHTML = '';
-    const r = $('#tutRing'); r.hidden = true;
-    const root = $('#tutFinishRoot');
-    root.innerHTML =
-      '<div class="tut-back" aria-hidden="true"></div>' +
-      '<div class="tut-finish-card" role="dialog" aria-modal="true" aria-label="튜토리얼 완료">' +
-      '<div class="tut-finish-ico">🎉</div>' +
-      '<h2 class="tut-finish-title">튜토리얼 완료!</h2>' +
-      '<p class="tut-finish-sub">이제 예언·콜럼버스·개척자·영주, 4역할을 모두 알아요.<br>방금 찍은 한 컷이 나·루터 대문 4컷에 자동 연결됐어요!</p>' +
-      '<div class="tut-finish-steps"><span>🔮 공감</span><span>🧭 콜럼버스</span><span>🚩 개척자</span><span>👑 영주</span></div>' +
-      '<button type="button" class="btn btn-primary block lg" data-action="tut-finish">자유롭게 둘러보기</button>' +
-      '</div>';
-    root.hidden = false;
-    vibrate(40);
-    toast('🎉 튜토리얼 완료!');
-  }
-
-  function tutFinishClose() {
-    tutEndUi();
-    tutSaveDone();
-    toast('🎉 튜토리얼 완료! 이제 자유롭게 둘러보세요.');
-  }
-
-  function tutNext() {
-    if (!tut.active || tut.phase !== 'step') return;
-    vibrate(10);
-    tutSetStep(tut.step + 1);
-  }
-
-  function tutJump(n) {
-    tutClearTimers();
-    if (n > TUT_STEPS) { tutComplete(); return false; }
-    tut.step = n; tut.sub = ''; tut.key = ''; tut.lockedViewed = false;
-    if (n === 4 || n === 5) {
-      if (ui.modal) closeModal();
-      if (ui.sheetSpot) closeSheet();
+  function obShutter() {
+    OB.photo = null;
+    const video = $('#obVideo');
+    if (OB.videoLive && video && video.videoWidth > 0) {
+      try {
+        const c = document.createElement('canvas');
+        const vw = video.videoWidth, vh = video.videoHeight;
+        const targetRatio = window.innerWidth / Math.max(1, window.innerHeight);
+        let sw = vw, sh = Math.round(vw / targetRatio);
+        if (sh > vh) { sh = vh; sw = Math.round(vh * targetRatio); }
+        const sx = Math.round((vw - sw) / 2), sy = Math.round((vh - sh) / 2);
+        const outW = 720, outH = Math.round(720 / targetRatio);
+        c.width = outW; c.height = outH;
+        c.getContext('2d').drawImage(video, sx, sy, sw, sh, 0, 0, outW, outH);
+        OB.photo = { src: c.toDataURL('image/jpeg', 0.86), key: 'live' };
+      } catch (e) { OB.photo = null; }
     }
-    if ((n === 4 || n === 5) && ui.tab !== 'map') switchTab('map');
-    return true;
-  }
-  function tutSetStep(n) {
-    if (!tut.active) return;
-    if (!tutJump(n)) return;
-    tutNotify();
-    tutSync();
+    if (!OB.photo) {
+      const sc = obScene('park');
+      OB.photo = { src: sc.src, key: sc.key };
+    }
+    OB.form = { title: '우리 동네 숨은 명소', memo: '' };
+    obGo('r1-compose');
   }
 
-  function tutPinInMap(spotId, inner) {
-    const pin = document.querySelector('.dhk-pin[data-spot="' + spotId + '"]');
-    if (!pin) return null;
-    return inner ? (pin.querySelector(inner) || pin) : pin;
+  function obHandleFile(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function () {
+      function done(src) {
+        OB.photo = { src: src, key: 'gallery' };
+        OB.form = { title: '우리 동네 숨은 명소', memo: '' };
+        obGo('r2-compose');
+      }
+      const img = new Image();
+      img.onload = function () {
+        try {
+          const max = 1100;
+          const scale = Math.min(1, max / Math.max(img.width, img.height));
+          const c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(img.width * scale));
+          c.height = Math.max(1, Math.round(img.height * scale));
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          done(c.toDataURL('image/jpeg', 0.82));
+        } catch (e) {
+          done(reader.result);
+        }
+      };
+      img.onerror = function () { done(reader.result); };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
   }
-  function tutFindLockedSpot() {
-    const locked = S.spots.filter(function (sp) { return S.unlocked.indexOf(sp.zone) === -1; });
-    if (!locked.length) return null;
-    return locked.find(function (s) { return s.id === 'p1'; }) ||
-      locked.find(function (s) { return s.zone === 'pyeongsan'; }) ||
-      locked.find(function (s) { return s.zone === 'deokgye'; }) || locked[0];
+
+  function obSubmit(round) {
+    const t = String(OB.form.title || '').trim();
+    OB.form.title = t || '우리 동네 숨은 명소';
+    if (!OB.photo) {
+      const sc = obScene('park');
+      OB.photo = { src: sc.src, key: sc.key };
+    }
+    obGo(round === 'r2' ? 'r2-done' : 'r1-done');
   }
-  function tutAgreeSpot() {
-    const list = S.spots.filter(function (sp) {
-      return sp.role === 'prophet' && sp.state === 'waiting' && !sp.myRole && S.unlocked.indexOf(sp.zone) !== -1;
+
+  (function bindObOverlay() {
+    const root = document.getElementById('obOverlay');
+    if (!root) return;
+    root.addEventListener('click', function (e) {
+      if (!OB.active) return;
+      const el = e.target.closest ? e.target.closest('[data-action]') : null;
+      if (!el) {
+        if (OB.step === 'splash') obGo('r1-camera');
+        return;
+      }
+      const a = el.dataset.action;
+      if (a === 'ob-splash-skip') { if (OB.step === 'splash') obGo('r1-camera'); return; }
+      if (a === 'ob-skip') {
+        obCloseToMap({ toast: '체험을 건너뛰었어요. 상단 <b>? 체험</b>으로 언제든 다시 볼 수 있어요.' });
+        return;
+      }
+      if (a === 'ob-sample') { obPickSample(el.dataset.key); return; }
+      if (a === 'ob-shutter') { obShutter(); return; }
+      if (a === 'ob-retake') { OB.form = { title: '', memo: '' }; obGo('r1-camera'); return; }
+      if (a === 'ob-repick') { OB.form = { title: '', memo: '' }; obGo('r2-picker'); return; }
+      if (a === 'ob-submit') { obSubmit(el.dataset.round); return; }
+      if (a === 'ob-to-prophet') { obGo('r2-picker'); return; }
+      if (a === 'ob-finish') { obFinish(); return; }
     });
-    return list.find(function (s) { return s.id === 'd1'; }) || list[0] || null;
-  }
-  function tutOpenSpot(preferId) {
-    const list = S.spots.filter(function (sp) {
-      return sp.role === 'prophet' && sp.state === 'open' && !sp.myRole && S.unlocked.indexOf(sp.zone) !== -1;
+    root.addEventListener('input', function (e) {
+      const tg = e.target;
+      if (!tg) return;
+      if (tg.id === 'obTitle') OB.form.title = tg.value;
+      if (tg.id === 'obMemo') OB.form.memo = tg.value;
     });
-    if (!list.length) return null;
-    return (preferId && list.find(function (s) { return s.id === preferId; })) ||
-      list.find(function (s) { return s.id === 'd1'; }) ||
-      list.find(function (s) { return s.id === 'd2'; }) ||
-      list[0];
-  }
-
-  function tutResolve() {
-    const tabMap = ui.tab === 'map';
-    const sheetSp = ui.sheetSpot ? findSpot(ui.sheetSpot) : null;
-    const m = ui.modal;
-    const noTarget = function () { return null; };
-
-    if (tut.step === 5) {
-      if (ui.tab === 'narouter') { tutComplete(); return null; }
-      return {
-        sub: 'a',
-        copy: '방금 찍은 사진이 <b>나·루터</b> 대문 4컷에 자동 연결돼요. 눌러서 확인!',
-        target: function () { return document.querySelector('.tab-btn[data-tab="narouter"]'); }
-      };
-    }
-
-    if (!tabMap && !m && !sheetSp) {
-      return {
-        sub: 'tab',
-        copy: '이어서 하려면 아래 <b>🗺️ 지도</b> 탭을 눌러 주세요.',
-        target: function () { return document.querySelector('.tab-btn[data-tab="map"]'); }
-      };
-    }
-
-    const expectedModal = m && (
-      (tut.step === 3 && m.type === 'camera' && m.kind === 'columbus') ||
-      (tut.step === 4 && ((m.type === 'camera' && m.kind === 'pioneer') || m.type === 'lv2'))
-    );
-    if (m && !expectedModal) {
-      return {
-        sub: 'm',
-        copy: '먼저 열린 창을 <b>닫기(✕)</b>로 닫고 이어서 해 볼까요?',
-        target: function () { return document.querySelector('#modalRoot .icon-close') || document.querySelector('#modalRoot [data-action="close-modal"]'); }
-      };
-    }
-
-    if (tut.step === 1) {
-      const ls = tutFindLockedSpot();
-      if (!ls) { tutJump(2); return tutResolve(); }
-      if (sheetSp) {
-        if (S.unlocked.indexOf(sheetSp.zone) === -1) {
-          tut.lockedViewed = true;
-          return {
-            sub: 'b',
-            copy: '보이시죠? 구경은 되고 활동만 잠겨요. <b>닫기(✕)</b> 눌러 다음으로!',
-            target: function () { return document.querySelector('#sheetRoot .lock-banner'); }
-          };
-        }
-        return {
-          sub: 'x',
-          copy: '이 핀은 열린 동네예요. <b>닫기(✕)</b>를 누르고 잠긴 핀을 눌러 주세요.',
-          target: function () { return document.querySelector('#sheetRoot .sheet-close'); }
-        };
-      }
-      if (tut.lockedViewed) { tutJump(2); return tutResolve(); }
-      return {
-        sub: 'a',
-        copy: '안개 친 ' + esc(ZONES[ls.zone].name) + '은 잠겨 있지만 구경은 OK! 반짝이는 핀을 눌러 보세요.',
-        target: function () { return tutPinInMap(ls.id, '.pin-dot'); },
-        round: true, panSpot: ls
-      };
-    }
-
-    if (tut.step === 2) {
-      const ag = tutAgreeSpot();
-      if (ag) {
-        if (sheetSp && sheetSp.id === ag.id) {
-          return {
-            sub: 'b',
-            copy: '이웃 공감 ' + (ag.agree || 0) + '/' + (ag.need || 2) + '! <b>👍 공감 +1</b>을 눌러 퀘스트를 열어 보세요.',
-            target: function () { return document.querySelector('#sheetRoot [data-action="concede"]'); }
-          };
-        }
-        if (sheetSp) {
-          return {
-            sub: 'x',
-            copy: '먼저 연 시트를 <b>닫기(✕)</b>로 닫고, 반짝이는 핀을 눌러 주세요.',
-            target: function () { return document.querySelector('#sheetRoot .sheet-close'); }
-          };
-        }
-        return {
-          sub: 'a',
-          copy: '이제 열린 ' + esc(ZONES[ag.zone].name) + '! 반짝이는 <b>' + esc(ag.short || shortTitle(ag.title)) + '</b> 핀을 눌러 이웃 공감을 채워 보세요.',
-          target: function () { return tutPinInMap(ag.id, '.pin-dot'); },
-          round: true, panSpot: ag
-        };
-      }
-      const op = tutOpenSpot(sheetSp ? sheetSp.id : null);
-      if (!op) { tutJump(3); return tutResolve(); }
-      if (sheetSp && sheetSp.id === op.id) { tutJump(3); return tutResolve(); }
-      if (sheetSp) {
-        return {
-          sub: 'x',
-          copy: '먼저 연 시트를 <b>닫기(✕)</b>로 닫고, 열린 예언 핀을 눌러 주세요.',
-          target: function () { return document.querySelector('#sheetRoot .sheet-close'); }
-        };
-      }
-      return {
-        sub: 'a2',
-        copy: '열린 예언 퀘스트가 있어요! 반짝이는 <b>' + esc(op.short || shortTitle(op.title)) + '</b> 핀을 눌러 보세요.',
-        target: function () { return tutPinInMap(op.id, '.pin-dot'); },
-        round: true, panSpot: op
-      };
-    }
-
-    if (tut.step === 3) {
-      if (m && m.type === 'camera' && m.kind === 'columbus') {
-        if (!m.photoKey && !m.photoData) {
-          return {
-            sub: 'c',
-            copy: '예언이 열린 곳에 1등으로 찍으면 콜럼버스! 🧭 <b>테스트 샘플 사진</b>을 눌러 직찍해 보세요.',
-            target: function () { return document.querySelector('#modalRoot .sample-btn'); }
-          };
-        }
-        return {
-          sub: 'd',
-          copy: '좋아요! <b>🧭 이 직찍로 콜럼버스 등록 (+50 XP)</b>을 눌러 완료!',
-          target: function () { return document.querySelector('#modalRoot [data-action="confirm-photo"]'); }
-        };
-      }
-      const prefer = (sheetSp && sheetSp.role === 'prophet' && sheetSp.state === 'open' && !sheetSp.myRole && S.unlocked.indexOf(sheetSp.zone) !== -1) ? sheetSp.id : null;
-      const op = tutOpenSpot(prefer);
-      if (!op) { tutJump(4); return tutResolve(); }
-      if (sheetSp && sheetSp.id === op.id) {
-        return {
-          sub: 'b',
-          copy: '예언이 열린 곳에 1등으로 찍으면 콜럼버스! <b>🧭 콜럼버스 도전 (+50 XP)</b>를 눌러 보세요.',
-          target: function () { return document.querySelector('#sheetRoot [data-action="open-columbus"]'); }
-        };
-      }
-      if (sheetSp) {
-        return {
-          sub: 'x',
-          copy: '먼저 연 시트를 <b>닫기(✕)</b>로 닫고, 열린 예언 핀을 눌러 주세요.',
-          target: function () { return document.querySelector('#sheetRoot .sheet-close'); }
-        };
-      }
-      return {
-        sub: 'a',
-        copy: '열린 예언 퀘스트를 찾았어요! 반짝이는 <b>' + esc(op.short || shortTitle(op.title)) + '</b> 핀을 눌러 콜럼버스에 도전해 보세요.',
-        target: function () { return tutPinInMap(op.id, '.pin-dot'); },
-        round: true, panSpot: op
-      };
-    }
-
-    if (tut.step === 4) {
-      if (tut.awaitFog) {
-        return { sub: 'f', copy: '🌫️ 안개가 걷히고 있어요... 새 동네가 열렸어요!', target: noTarget };
-      }
-      if (m && m.type === 'camera' && m.kind === 'pioneer') {
-        if (!m.photoKey && !m.photoData) {
-          return {
-            sub: 'b',
-            copy: '걷다가 발견한 곳을 바로 찍으면 개척자(+30 XP)! <b>테스트 샘플 사진</b>을 눌러 주세요.',
-            target: function () { return document.querySelector('#modalRoot .sample-btn'); }
-          };
-        }
-        if (!ui.form.title.trim()) {
-          return {
-            sub: 'c',
-            copy: '<b>스팟 이름</b>을 한 줄 적어 주세요. 아무 이름이나 OK!',
-            target: function () { return document.querySelector('#modalRoot #fTitle'); }
-          };
-        }
-        return {
-          sub: 'd',
-          copy: '이제 <b>🚩 이 직찍로 개척자 등록 (+30 XP)</b>을 눌러 등록!',
-          target: function () { return document.querySelector('#modalRoot [data-action="confirm-photo"]'); }
-        };
-      }
-      if (m && m.type === 'lv2') {
-        tut.lv2Seen = true;
-        const lz = lockedZones();
-        const pz = lz.indexOf('pyeongsan') !== -1 ? 'pyeongsan' : (lz[0] || null);
-        if (!pz) { tutJump(5); return tutResolve(); }
-        return {
-          sub: 'e',
-          copy: 'Lv.2 달성! <b>🌫️ ' + esc(ZONES[pz].name) + ' 열기 · 안개 걷기</b>를 눌러 안개를 걷어 보세요.',
-          target: function () {
-            return document.querySelector('#modalRoot [data-action="unlock-zone"][data-zone="' + pz + '"]') ||
-              document.querySelector('#modalRoot [data-action="unlock-zone"]');
-          }
-        };
-      }
-      if (tut.pioneerDone) {
-        if (S.unlocked.indexOf('pyeongsan') !== -1) {
-          return { sub: 'w0', copy: '개척자 등록 완료! 🎉 이어서 나·루터 4컷을 확인해 볼까요?', target: noTarget };
-        }
-        if (tut.lv2Expected && !tut.lv2Seen) {
-          return { sub: 'w', copy: '개척자 등록 완료! 🎉 잠시 후 <b>Lv.2</b> 안개가 걷혀요...', target: noTarget };
-        }
-        return { sub: 'w2', copy: 'Lv.2 달성! <b>다음 →</b>을 눌러 이어서 볼 수 있어요.', target: noTarget };
-      }
-      return {
-        sub: 'a',
-        copy: '걷다가 발견한 곳을 바로 찍으면 개척자(+30 XP)! Lv.2 되면 안개가 걷혀요.',
-        target: function () { return document.querySelector('#tab-map [data-action="open-pioneer"]'); }
-      };
-    }
-    return null;
-  }
-
-  function tutRenderCoach(spec) {
-    const bar = $('#tutCoach');
-    let dots = '';
-    for (let i = 1; i <= TUT_STEPS; i++) dots += '<i class="' + (i < tut.step ? 'done' : (i === tut.step ? 'on' : '')) + '"></i>';
-    bar.innerHTML =
-      '<div class="tut-coach-row">' +
-      '<span class="tut-coach-step">STEP ' + tut.step + '/' + TUT_STEPS + '</span>' +
-      '<span class="tut-coach-title">' + esc(TUT_TITLES[tut.step] || '') + '</span>' +
-      '<span class="tut-dots" aria-hidden="true">' + dots + '</span>' +
-      '<button type="button" class="tut-coach-skip" data-action="tut-skip">건너뛰기</button>' +
-      '</div>' +
-      '<div class="tut-coach-row2">' +
-      '<div class="tut-coach-copy">' + spec.copy + '</div>' +
-      '<button type="button" class="tut-coach-next" data-action="tut-next">다음 →</button>' +
-      '</div>';
-    bar.hidden = false;
-    bar.classList.remove('tut-in');
-    void bar.offsetWidth;
-    bar.classList.add('tut-in');
-  }
-
-  function tutPlace(el, spec) {
-    const bar = $('#tutCoach');
-    const ring = $('#tutRing');
-    if (!bar || bar.hidden) return;
-    const bh = bar.offsetHeight || 96;
-    const W = window.innerWidth, H = window.innerHeight;
-    let rect = null;
-    if (el && el.getBoundingClientRect) {
-      const r = el.getBoundingClientRect();
-      if (r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < H && r.right > 0 && r.left < W) rect = r;
-      else if (r.width > 0 && r.height > 0) {
-        const now = Date.now();
-        if (!tut.scrollAt || now - tut.scrollAt > 700) {
-          tut.scrollAt = now;
-          try { el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' }); } catch (e) {}
-        }
-      }
-    }
-    if (rect) {
-      const pad = spec.round ? 9 : 5;
-      ring.hidden = false;
-      ring.classList.toggle('round', !!spec.round);
-      ring.style.left = Math.round(rect.left - pad) + 'px';
-      ring.style.top = Math.round(rect.top - pad) + 'px';
-      ring.style.width = Math.round(rect.width + pad * 2) + 'px';
-      ring.style.height = Math.round(rect.height + pad * 2) + 'px';
-    } else {
-      ring.hidden = true;
-    }
-    const topY = 8;
-    const botY = H - bh - 72;
-    let place = 'top';
-    if (rect) {
-      const tT = rect.top - 16, tB = rect.bottom + 16;
-      const oTop = Math.max(0, Math.min(tB, topY + bh + 8) - Math.max(tT, topY - 4));
-      const oBot = Math.max(0, Math.min(tB, botY + bh + 8) - Math.max(tT, botY - 4));
-      if (oTop > 0 && oBot === 0) place = 'bottom';
-      else if (oBot > 0 && oTop === 0) place = 'top';
-      else if (oTop > 0 && oBot > 0) place = (oTop <= oBot) ? 'top' : 'bottom';
-      else {
-        const cy = rect.top + rect.height / 2;
-        place = cy > H / 2 ? 'top' : 'bottom';
-      }
-    }
-    bar.style.top = place === 'top' ? 'calc(8px + env(safe-area-inset-top, 0px))' : 'auto';
-    bar.style.bottom = place === 'bottom' ? 'calc(72px + env(safe-area-inset-bottom, 0px))' : 'auto';
-  }
-
-  function tutSync() {
-    const stepping = !!(tut.active && tut.phase === 'step');
-    document.body.classList.toggle('tut-step', stepping);
-    if (!stepping) {
-      const c0 = $('#tutCoach'); if (c0) c0.hidden = true;
-      const r0 = $('#tutRing'); if (r0) r0.hidden = true;
-      return;
-    }
-    const spec = tutResolve();
-    if (!spec || !tut.active || tut.phase !== 'step') return;
-    const el = spec.target ? spec.target() : null;
-    const key = tut.step + '|' + (spec.sub || '') + '|' + spec.copy + '|' + (spec.round ? 'r' : '');
-    if (tut.key !== key) {
-      tut.key = key;
-      tutRenderCoach(spec);
-    }
-    if (spec.panSpot && LH.map && ui.tab === 'map' && !ui.modal && !ui.sheetSpot) {
-      const pk = tut.step + '|' + (spec.sub || '') + '|' + spec.panSpot.id;
-      if (tut.pannedKey !== pk) {
-        tut.pannedKey = pk;
-        try { LH.map.panTo([spec.panSpot.lat, spec.panSpot.lng], { animate: true, duration: 0.45 }); } catch (e) {}
-      }
-    }
-    tutPlace(el, spec);
-  }
-
-  function tutNotify() {
-    if (!tut.active) return;
-    if (tut.syncTimer) return;
-    tut.syncTimer = setTimeout(function () { tut.syncTimer = null; tutSync(); }, 30);
-  }
+    root.addEventListener('change', function (e) {
+      const tg = e.target;
+      if (tg && tg.id === 'obFileInput' && tg.files && tg.files[0]) obHandleFile(tg.files[0]);
+    });
+  })();
 
   /* ================= real Leaflet map ================= */
   const LH = { map: null, pinLayer: null, zoneLayer: null, zoneLabelLayer: null, tiles: null, tileOk: 0, tileErr: 0, pickMarker: null };
@@ -2719,7 +2885,6 @@
     updateTabbar();
     if (tab === 'map' && LH.map) { try { LH.map.invalidateSize(); } catch (e) {} }
     try { window.scrollTo({ top: 0, behavior: 'auto' }); } catch (e) { window.scrollTo(0, 0); }
-    tutNotify();
   }
 
   function renderAll() {
@@ -2730,7 +2895,6 @@
     renderRecord();
     renderNarouter();
     if (ui.sheetSpot) renderSheet();
-    tutNotify();
   }
 
   /* ================= events ================= */
@@ -2779,11 +2943,7 @@
       case 'narouter-go': narouterGo(id); break;
       case 'reset-request': openModal({ type: 'reset' }); break;
       case 'reset-confirm': doReset(); break;
-      case 'tut-open': tutOpen(); break;
-      case 'tut-start': tutStart(); break;
-      case 'tut-skip': tutSkip(); break;
-      case 'tut-next': tutNext(); break;
-      case 'tut-finish': tutFinishClose(); break;
+      case 'ob-open': obOpen(true); break;
     }
   });
 
@@ -2844,10 +3004,10 @@
     setTimeout(fitAllSpots, 120);
   }
   updateTabbar();
-  window.__dhk = { get map() { return LH.map; }, get state() { return S; }, get ui() { return ui; }, get tut() { return tut; }, fitAllSpots: fitAllSpots };
+  window.__dhk = { get map() { return LH.map; }, get state() { return S; }, get ui() { return ui; }, get ob() { return OB; }, fitAllSpots: fitAllSpots };
   setInterval(tick, 1000);
-  if (!tutIsDone()) {
-    setTimeout(function () { if (!tut.active && !tutIsDone()) tutOpen(); }, 300);
+  if (!obIsDone()) {
+    setTimeout(function () { if (!OB.active && !obIsDone()) obOpen(false); }, 250);
   }
 })();
 </script>
