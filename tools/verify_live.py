@@ -1040,6 +1040,217 @@ with sync_playwright() as p:
     page.screenshot(path=os.path.join(SHOTS, 'one-cut-%s-narouter.png' % TAG))
     ctx.close()
 
+    # =====================================================================
+    # PART C — REAL GPS: 📍 내 위치 + 📍 여기에 핀 꽂기 (mocked browser geolocation)
+    # =====================================================================
+    GEO_MOCK = {'latitude': 35.3730, 'longitude': 129.1593, 'accuracy': 18}
+    GPS_UA = ('Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) '
+              'Chrome/120.0.0.0 Mobile Safari/537.36')
+
+    def new_gps_ctx(geo=None, grant=True):
+        kwc = dict(viewport={'width': 390, 'height': 844}, device_scale_factor=2,
+                   is_mobile=True, has_touch=True, locale='ko-KR', timezone_id='Asia/Seoul', user_agent=GPS_UA)
+        if geo is not None:
+            kwc['geolocation'] = geo
+        if grant:
+            kwc['permissions'] = ['geolocation']
+        c = browser.new_context(**kwc)
+        c.add_init_script("try { localStorage.setItem('dhk2:obDone', '1'); } catch (e) {}")
+        pg = c.new_page()
+        pg.on('console', lambda m: console_errors.append(m.text) if m.type == 'error' else None)
+        pg.on('pageerror', lambda e: page_errors.append(str(e)))
+        pg.on('request', lambda r: req_urls.append(r.url))
+        pg.on('requestfailed', lambda r: failed_reqs.append({'url': r.url, 'err': (r.failure or '')}))
+        pg.on('response', lambda r: bad_resps.append({'url': r.url, 'status': r.status}) if r.status >= 400 else None)
+        return c, pg
+
+    def gps_geom(pg):
+        return pg.evaluate("""() => {
+          const R = (e) => { const b = e.getBoundingClientRect(); return {l: +b.left.toFixed(2), r: +b.right.toFixed(2), t: +b.top.toFixed(2), b: +b.bottom.toFixed(2), w: +b.width.toFixed(2), h: +b.height.toFixed(2)}; };
+          const hit = (a, b) => (a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b - 0.5 && b.t < a.b - 0.5);
+          const btn = document.getElementById('btnLocate'); const chip = document.getElementById('gpsChip');
+          const map = R(document.getElementById('map')); const br = R(btn); const cr = R(chip);
+          const tab = R(document.querySelector('.tabbar'));
+          const ctl = Array.from(document.querySelectorAll('.map-controls button')).map(R);
+          const cta = Array.from(document.querySelectorAll('.map-cta .btn')).map(R);
+          return {btn: br, btnText: btn.textContent.trim(), btnHidden: btn.hidden, map, chip: cr, chipHidden: chip.hidden, tab, ctl, cta,
+                  btnCtlHit: ctl.some(c => hit(br, c)), chipTabHit: hit(cr, tab), chipCtaHit: cta.some(c => hit(cr, c)),
+                  btnInMap: br.l >= map.l - 0.5 && br.r <= map.r + 0.5 && br.t >= map.t - 0.5 && br.b <= map.b + 0.5,
+                  chipInVp: cr.l >= -0.5 && cr.r <= window.innerWidth + 0.5 && cr.t >= 0 && cr.b <= window.innerHeight + 0.5,
+                  chipAboveTab: cr.b <= tab.t + 0.5, sw: document.documentElement.scrollWidth, iw: window.innerWidth};
+        }""")
+
+    # --- C1. 허용된 GPS: 35.3730, 129.1593 (덕계동 폴리곤 안) ---
+    gctx, gpage = new_gps_ctx(GEO_MOCK, grant=True)
+    gpage.goto(BASE, wait_until='domcontentloaded', timeout=60000)
+    gpage.wait_for_selector('.leaflet-container', timeout=20000)
+    wait_tiles(gpage)
+    gpage.wait_for_timeout(1400)
+    g0 = gps_geom(gpage)
+    check('GPS: 📍 내 위치 floating button on map before locating (44px tall, inside map, no overlap with ＋/－/⌖ controls)',
+          g0['btnText'] == '📍 내 위치' and not g0['btnHidden'] and g0['btn']['h'] >= 44 and g0['btnInMap'] and not g0['btnCtlHit'] and
+          g0['chipHidden'] and gpage.locator('.gps-dot').count() == 0 and gpage.locator('path.gps-accuracy').count() == 0, g0)
+
+    gpage.locator('#btnLocate').click()
+    gpage.wait_for_selector('.gps-dot', timeout=8000)
+    gpage.wait_for_timeout(1300)
+    g1 = gpage.evaluate("""() => {
+      const g = window.__dhk.gps; const m = window.__dhk.map; const c = m.getCenter();
+      const dot = document.querySelector('.gps-dot');
+      const acc = document.querySelector('path.gps-accuracy');
+      const ar = acc ? acc.getBoundingClientRect() : null;
+      const ll = g.marker ? g.marker.getLatLng() : null;
+      const cl = g.circle ? g.circle.getLatLng() : null;
+      const chip = document.getElementById('gpsChip');
+      const btn = document.getElementById('btnLocate');
+      return {active: g.active, lat: g.lat, lng: g.lng, accuracy: g.accuracy, busy: g.busy,
+              zoom: m.getZoom(), center: [c.lat, c.lng], markerLL: ll ? [ll.lat, ll.lng] : null,
+              circleR: g.circle ? g.circle.getRadius() : null, circleC: cl ? [cl.lat, cl.lng] : null,
+              accBox: ar ? [Math.round(ar.width), Math.round(ar.height)] : null, hasPulse: !!document.querySelector('.gps-dot-pulse'),
+              hasCore: !!document.querySelector('.gps-dot-core'), dotLabel: dot ? dot.querySelector('.gps-dot-label').textContent : '',
+              chipHidden: chip.hidden, chipText: chip.innerText.replace(/\\n/g, ' | '),
+              btnText: btn.textContent.trim(), btnLive: btn.classList.contains('is-live'),
+              toast: (document.querySelector('#toastRoot .toast') || {}).textContent || ''};
+    }""")
+    check('GPS: 📍 내 위치 calls navigator.geolocation → locks on mocked 35.3730, 129.1593 (±18m), not busy',
+          g1['active'] and abs(g1['lat'] - 35.3730) < 1e-6 and abs(g1['lng'] - 129.1593) < 1e-6 and g1['accuracy'] == 18 and not g1['busy'], g1)
+    check('GPS: pulsing blue dot (내 위치) + accuracy circle at exact real coords (L.circle radius 18m, rendered ring ≥ 30px at zoom 17)',
+          g1['markerLL'] is not None and abs(g1['markerLL'][0] - 35.3730) < 1e-6 and abs(g1['markerLL'][1] - 129.1593) < 1e-6 and
+          g1['hasPulse'] and g1['hasCore'] and g1['dotLabel'] == '내 위치' and
+          g1['circleR'] == 18 and g1['circleC'] is not None and abs(g1['circleC'][0] - 35.3730) < 1e-6 and abs(g1['circleC'][1] - 129.1593) < 1e-6 and
+          g1['accBox'] is not None and g1['accBox'][0] >= 30 and g1['accBox'][1] >= 30, g1)
+    check('GPS: map smoothly flies to real coords (zoom 16~17, centered within 0.0005°)',
+          g1['zoom'] in (16, 17) and abs(g1['center'][0] - 35.3730) < 0.0005 and abs(g1['center'][1] - 129.1593) < 0.0005, {'zoom': g1['zoom'], 'center': g1['center']})
+    check('GPS: friendly toast 확인 + compact chip 📍 여기에 핀 꽂기 appears above bottom nav with real coords',
+          '현재 위치를 찾았어요' in g1['toast'] and '18m' in g1['toast'] and not g1['chipHidden'] and
+          g1['chipText'].startswith('📍 여기에 핀 꽂기') and '35.37300, 129.15930' in g1['chipText'] and '±18m' in g1['chipText'] and
+          '실제 GPS 좌표 · 로컬 테스트 저장' in g1['chipText'] and g1['btnLive'] and g1['btnText'] == '📍 내 위치', g1)
+
+    gpage.wait_for_timeout(1900)  # let the locate toast fade so the live screenshot shows the clean chip
+    g390 = gps_geom(gpage)
+    check('GPS 390×844: 📍 내 위치 + chip do not overlap map controls / map-cta / tabbar, inside viewport, no overflow',
+          g390['btnInMap'] and not g390['btnCtlHit'] and not g390['chipTabHit'] and not g390['chipCtaHit'] and
+          g390['chipAboveTab'] and g390['chipInVp'] and g390['sw'] <= 390, g390)
+    shot_gps = os.path.join(SHOTS, 'one-cut-gps-live.png')
+    gpage.screenshot(path=shot_gps)
+    res['shots']['gps_live'] = shot_gps
+
+    # 360×780 button overlap check
+    gpage.set_viewport_size({'width': 360, 'height': 780})
+    gpage.wait_for_timeout(500)
+    g360 = gps_geom(gpage)
+    check('GPS 360×780: 📍 내 위치 + chip 0 overlap with controls / map-cta / tabbar, inside viewport, no overflow',
+          g360['btnInMap'] and not g360['btnCtlHit'] and not g360['chipTabHit'] and not g360['chipCtaHit'] and
+          g360['chipAboveTab'] and g360['chipInVp'] and g360['sw'] <= 360, g360)
+    gpage.set_viewport_size({'width': 390, 'height': 844})
+    gpage.wait_for_timeout(450)
+
+    # chip → GPS pin modal
+    gpage.locator('#gpsChip').click()
+    gpage.wait_for_selector('#modalRoot .modal-card', timeout=5000)
+    gpage.wait_for_timeout(350)
+    gm = gpage.evaluate("""() => ({
+      title: (document.querySelector('#modalRoot .modal-title') || {}).textContent || '',
+      badge: (document.querySelector('#modalRoot .gps-badge') || {}).textContent || '',
+      picked: (document.querySelector('#modalRoot .picked-box') || {}).innerText.replace(/\\n/g, ' | ') || '',
+      zoneNote: (document.querySelector('#modalRoot .gps-zone-note') || {}).textContent || '',
+      zoneBtns: document.querySelectorAll('#modalRoot .zone-pick').length,
+      chipHidden: document.getElementById('gpsChip').hidden
+    })""")
+    check('GPS pin modal: 📍 여기에 핀 꽂기 pre-filled with real 35.37300, 129.15930 · ±18m + subtle badge 실제 GPS 좌표 · 로컬 테스트 저장',
+          gm['title'] == '📍 여기에 핀 꽂기' and gm['badge'] == '📍 실제 GPS 좌표 · 로컬 테스트 저장' and
+          '35.37300, 129.15930' in gm['picked'] and '±18m' in gm['picked'] and
+          gm['zoneNote'] == '덕계동 · GPS 위치 기준' and gm['zoneBtns'] == 0 and gm['chipHidden'], gm)
+
+    gpage.locator('#modalRoot #fTitle').fill('GPS 테스트 스팟')
+    gpage.locator('#modalRoot [data-action="confirm-prophecy"]').click()
+    gpage.wait_for_timeout(800)
+    gs = gpage.evaluate("""() => {
+      const s = window.__dhk.state; const sp = s.spots[s.spots.length - 1];
+      const saved = JSON.parse(localStorage.getItem('dhk2:spots') || '{}')[sp.id] || {};
+      return {id: sp.id, zone: sp.zone, title: sp.title, lat: sp.lat, lng: sp.lng, gps: sp.gps === true,
+              gpsAccuracy: sp.gpsAccuracy, myRole: sp.myRole, xp: s.xp, pins: document.querySelectorAll('.dhk-pin').length,
+              savedLat: saved.lat, savedLng: saved.lng, savedGps: saved.gps === true,
+              pinExists: !!document.querySelector('.dhk-pin[data-spot="' + sp.id + '"]'),
+              sheetOpen: !!document.querySelector('#sheetRoot .sheet'),
+              sheetChips: (document.querySelector('#sheetRoot .sheet-chips') || {}).innerText.replace(/\\n/g, ' | ') || '',
+              sheetZone: (document.querySelector('#sheetRoot .zone-chip') || {}).textContent || '',
+              lockBanner: !!document.querySelector('#sheetRoot .lock-banner'),
+              gpsDot: !!document.querySelector('.gps-dot')};
+    }""")
+    check('GPS pin created: saved spot lat/lng equals mocked 35.3730, 129.1593 exactly (not random pickSlot; localStorage dhk2:spots has gps flag)',
+          abs(gs['lat'] - 35.3730) < 1e-9 and abs(gs['lng'] - 129.1593) < 1e-9 and
+          abs(gs['savedLat'] - 35.3730) < 1e-9 and abs(gs['savedLng'] - 129.1593) < 1e-9 and
+          gs['gps'] and gs['savedGps'] and gs['gpsAccuracy'] == 18 and gs['zone'] == 'deokgye' and gs['myRole'] == 'prophet' and
+          gs['xp'] == 10 and gs['pins'] == 11 and gs['pinExists'] and gs['sheetOpen'] and gs['gpsDot'], gs)
+    check('GPS pin sheet: zone 덕계동 · not locked · chip 실제 GPS 좌표 · 로컬 테스트 저장',
+          gs['sheetZone'] == '덕계동' and not gs['lockBanner'] and '실제 GPS 좌표 · 로컬 테스트 저장' in gs['sheetChips'], gs)
+
+    gpage.locator('#sheetRoot .sheet-close').click()
+    gpage.wait_for_timeout(400)
+    back = gpage.evaluate("() => ({chipHidden: document.getElementById('gpsChip').hidden, dot: !!document.querySelector('.gps-dot'), acc: !!document.querySelector('path.gps-accuracy')})")
+    check('after closing sheet the blue dot, accuracy circle and 📍 여기에 핀 꽂기 chip are still there', (not back['chipHidden']) and back['dot'] and back['acc'], back)
+    gctx.close()
+
+    # --- C2. 폴리곤 밖 GPS: 35.3350, 129.0300 → '내 주변' 으로도 꽂힘 ---
+    GEO_OUT = {'latitude': 35.3350, 'longitude': 129.0300, 'accuracy': 42}
+    octx, opage = new_gps_ctx(GEO_OUT, grant=True)
+    opage.goto(BASE, wait_until='domcontentloaded', timeout=60000)
+    opage.wait_for_selector('.leaflet-container', timeout=20000)
+    wait_tiles(opage)
+    opage.wait_for_timeout(1400)
+    opage.locator('#btnLocate').click()
+    opage.wait_for_selector('.gps-dot', timeout=8000)
+    opage.wait_for_timeout(1200)
+    og = opage.evaluate("() => { const g = window.__dhk.gps; return {lat: g.lat, lng: g.lng, accuracy: g.accuracy, chip: document.getElementById('gpsChip').innerText.replace(/\\n/g, ' | ')}; }")
+    check('GPS outside 덕계·평산·서창 polygon: still locks on mocked 35.3350, 129.0300 (±42m) + chip shows it',
+          abs(og['lat'] - 35.3350) < 1e-6 and abs(og['lng'] - 129.0300) < 1e-6 and og['accuracy'] == 42 and '35.33500, 129.03000' in og['chip'] and '±42m' in og['chip'], og)
+    opage.locator('#gpsChip').click()
+    opage.wait_for_selector('#modalRoot .modal-card', timeout=5000)
+    opage.wait_for_timeout(350)
+    om = opage.evaluate("() => ({zoneNote: (document.querySelector('#modalRoot .gps-zone-note') || {}).textContent || '', picked: (document.querySelector('#modalRoot .picked-box') || {}).innerText.replace(/\\n/g, ' | ') || ''})")
+    check('GPS outside modal: zone marked gracefully as 내 주변 (덕계·평산·서창 밖) with real coords',
+          '내 주변' in om['zoneNote'] and '밖' in om['zoneNote'] and '35.33500, 129.03000' in om['picked'], om)
+    opage.locator('#modalRoot #fTitle').fill('GPS 내 주변 스팟')
+    opage.locator('#modalRoot [data-action="confirm-prophecy"]').click()
+    opage.wait_for_timeout(800)
+    os_ = opage.evaluate("""() => { const s = window.__dhk.state; const sp = s.spots[s.spots.length - 1];
+      return {zone: sp.zone, lat: sp.lat, lng: sp.lng, gps: sp.gps === true, sheetZone: (document.querySelector('#sheetRoot .zone-chip') || {}).textContent || '',
+              lockBanner: !!document.querySelector('#sheetRoot .lock-banner'), btns: document.querySelectorAll('#sheetRoot .btn').length, xp: s.xp}; }""")
+    check('GPS outside pin created regardless of polygon: zone 내 주변, coords 35.3350/129.0300, active (not locked) +10 XP',
+          os_['zone'] == 'nearby' and abs(os_['lat'] - 35.3350) < 1e-9 and abs(os_['lng'] - 129.0300) < 1e-9 and os_['gps'] and
+          os_['sheetZone'] == '내 주변' and not os_['lockBanner'] and os_['btns'] >= 1 and os_['xp'] == 10, os_)
+    opage.locator('#sheetRoot .sheet-close').click()
+    opage.wait_for_timeout(300)
+    opage.locator('.tab-btn[data-tab="quest"]').click()
+    opage.wait_for_timeout(400)
+    qtab = opage.evaluate("() => ({has: document.querySelector('#questBody').innerText.includes('GPS 내 주변 스팟'), chipHidden: document.getElementById('gpsChip').hidden})")
+    check('GPS 내 주변 spot appears in quest list under 내 동네; chip hidden on other tabs', qtab['has'] and qtab['chipHidden'], qtab)
+    opage.locator('.tab-btn[data-tab="map"]').click()
+    opage.wait_for_timeout(350)
+    mtab = opage.evaluate("() => ({chipHidden: document.getElementById('gpsChip').hidden, dot: !!document.querySelector('.gps-dot')})")
+    check('back on map tab the GPS chip + blue dot are shown again', (not mtab['chipHidden']) and mtab['dot'], mtab)
+    octx.close()
+
+    # --- C3. 위치 권한 거부 → 친절한 한국어 토스트, 크래시 없음 ---
+    dctx, dpage = new_gps_ctx(None, grant=False)
+    dpage.goto(BASE, wait_until='domcontentloaded', timeout=60000)
+    dpage.wait_for_selector('.leaflet-container', timeout=20000)
+    dpage.wait_for_timeout(1200)
+    dpage.locator('#btnLocate').click()
+    try:
+        dpage.wait_for_function("() => { const t = document.querySelector('#toastRoot .toast'); return !!(t && document.getElementById('toastRoot').classList.contains('show')); }", timeout=12000)
+    except Exception:
+        pass
+    dpage.wait_for_timeout(200)
+    dn = dpage.evaluate("""() => ({toast: (document.querySelector('#toastRoot .toast') || {}).textContent || '',
+      active: window.__dhk.gps.active, busy: window.__dhk.gps.busy, btn: document.getElementById('btnLocate').textContent.trim(),
+      chipHidden: document.getElementById('gpsChip').hidden, dot: !!document.querySelector('.gps-dot'), modalOpen: !document.getElementById('modalRoot').hidden})""")
+    check('GPS denied permission: friendly Korean toast (권한 허용 안내), no crash, button resets, no dot/chip',
+          '권한' in dn['toast'] and '허용' in dn['toast'] and not dn['active'] and not dn['busy'] and dn['btn'] == '📍 내 위치' and
+          dn['chipHidden'] and not dn['dot'] and not dn['modalOpen'], dn)
+    dctx.close()
+
     # 10. errors (every context)
     res['errors'] = {'console': console_errors, 'pageerror': page_errors, 'requestfailed': failed_reqs, 'bad_responses': bad_resps}
     check('0 console errors', len(console_errors) == 0, console_errors[:3])

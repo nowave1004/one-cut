@@ -185,6 +185,58 @@
   .map.is-picking, .map.is-picking #leafletMap { cursor: crosshair; }
   .map.is-picking .leaflet-grab { cursor: crosshair; }
 
+  /* ---------- real GPS (내 위치 · 여기에 핀 꽂기) ---------- */
+  .map-locate {
+    position: absolute; left: 10px; top: 10px; z-index: 725;
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    min-height: 44px; padding: 0 13px; border-radius: 999px;
+    background: rgba(255, 255, 255, .96); color: var(--navy);
+    font-size: 12.5px; font-weight: 800; white-space: nowrap;
+    box-shadow: 0 2px 10px rgba(31, 42, 68, .24);
+    transition: transform .12s ease-out, color .15s ease-out, box-shadow .2s ease-out;
+  }
+  .map-locate:active { transform: scale(.95); }
+  .map-locate.is-busy { color: var(--muted); }
+  .map-locate.is-live { color: #1A56C4; box-shadow: 0 2px 12px rgba(47, 123, 246, .36), inset 0 0 0 1.5px rgba(47, 123, 246, .42); }
+  .map-locate[hidden] { display: none; }
+  .map.is-picking .map-locate { display: none; }
+  .gps-dot-mk { background: none !important; border: 0 !important; }
+  .gps-dot { position: relative; width: 22px; height: 22px; pointer-events: none; }
+  .gps-dot-core {
+    position: absolute; left: 50%; top: 50%; width: 15px; height: 15px; margin: -7.5px 0 0 -7.5px;
+    border-radius: 50%; background: #2F7BF6; border: 3px solid #fff;
+    box-shadow: 0 1px 6px rgba(18, 46, 120, .5), 0 0 0 1px rgba(47, 123, 246, .35);
+  }
+  .gps-dot-pulse {
+    position: absolute; left: 50%; top: 50%; width: 15px; height: 15px; margin: -7.5px 0 0 -7.5px;
+    border-radius: 50%; background: rgba(47, 123, 246, .42); animation: gpsPulse 1.8s ease-out infinite;
+  }
+  .gps-dot-label {
+    position: absolute; left: 50%; top: 17px; transform: translateX(-50%); white-space: nowrap;
+    font-size: 10.5px; font-weight: 800; color: #1A56C4;
+    background: rgba(255, 255, 255, .94); border-radius: 999px; padding: 1px 7px;
+    box-shadow: 0 1px 4px rgba(31, 42, 68, .22);
+  }
+  @keyframes gpsPulse {
+    0% { transform: scale(1); opacity: .72; }
+    70% { transform: scale(3.1); opacity: 0; }
+    100% { transform: scale(3.1); opacity: 0; }
+  }
+  .gps-chip {
+    position: fixed; left: 50%; bottom: calc(69px + env(safe-area-inset-bottom));
+    transform: translateX(-50%); z-index: 62;
+    display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px;
+    max-width: calc(100% - 24px); min-height: 44px; padding: 4px 14px 5px;
+    background: rgba(31, 42, 68, .96); color: #fff; border-radius: 16px;
+    box-shadow: 0 8px 24px rgba(15, 22, 42, .34); text-align: left;
+    animation: fadeIn .18s ease-out;
+  }
+  .gps-chip[hidden] { display: none; }
+  .gps-chip:active { transform: translateX(-50%) scale(.97); }
+  .gps-chip-main { font-size: 13px; line-height: 1.3; font-weight: 800; letter-spacing: -0.01em; white-space: nowrap; }
+  .gps-chip-sub { font-size: 10px; line-height: 1.35; font-weight: 600; color: #C3CEDF; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  body.gps-chip-on #toastRoot { bottom: calc(134px + env(safe-area-inset-bottom)); }
+
   /* Leaflet zone polygons */
   path.zone-poly { stroke-width: 2; stroke-dasharray: 6 6; stroke-linejoin: round; transition: fill-opacity .7s ease, fill .7s ease, stroke .7s ease, stroke-opacity .7s ease; pointer-events: none; }
   .map:not(.locked-deokgye) path.zone-deokgye,
@@ -559,6 +611,17 @@
   .zone-pick.is-sel { background: var(--navy); color: #fff; }
   .picked-box { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 6px; background: var(--mint); color: var(--teal-deep); border-radius: 12px; padding: 9px 12px; font-size: 12.5px; font-weight: 800; margin-bottom: 4px; line-height: 1.4; }
   .picked-box span { font-size: 11.5px; color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .picked-box.gps-picked { background: #EAF2FF; color: #1A56C4; }
+  .gps-badge {
+    display: inline-flex; align-items: center; gap: 4px; margin: 0 0 8px;
+    background: #EAF2FF; color: #1A56C4; border-radius: 999px; padding: 4px 10px;
+    font-size: 10.5px; font-weight: 800;
+  }
+  .gps-zone-note {
+    display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px;
+    border-radius: 12px; background: var(--soft); color: var(--navy); font-size: 12.5px; font-weight: 800;
+  }
+  .tag-gps { background: #EAF2FF; color: #1A56C4; }
 
   /* invite / lvup / guide */
   .invite-code { background: var(--mint); border-radius: 14px; padding: 11px 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -1003,6 +1066,7 @@
           <div class="map-fallback" id="mapFallback" hidden>🗺️ 지도를 불러오지 못했어요.<br>인터넷 연결을 확인하고 새로고침해 주세요.</div>
           <div class="tile-note" id="tileNote" hidden>⚠️ 지도 타일을 불러오지 못했어요. 잠시 후 새로고침해 주세요.</div>
           <div class="pick-bar" id="pickBar" hidden><span>📍 지도 위에 예언 깃발을 꽂을 곳을 탭하세요</span><button type="button" data-action="cancel-pick">취소</button></div>
+          <button type="button" class="map-locate" id="btnLocate" data-action="locate-me" aria-label="현재 위치 찾기">📍 내 위치</button>
           <div class="map-controls">
             <button type="button" data-action="zoom-in" aria-label="지도 확대">＋</button>
             <button type="button" data-action="zoom-out" aria-label="지도 축소">－</button>
@@ -1031,6 +1095,11 @@
     <section id="tab-record" class="tab-panel" aria-label="랭킹과 내 기록"><div id="recordBody"></div></section>
     <section id="tab-narouter" class="tab-panel" aria-label="나·루터 연동"><div id="narouterBody"></div></section>
   </main>
+
+  <button type="button" class="gps-chip" id="gpsChip" data-action="gps-pin" aria-label="현재 위치에 핀 꽂기" hidden>
+    <span class="gps-chip-main">📍 여기에 핀 꽂기</span>
+    <span class="gps-chip-sub" id="gpsChipMeta">실제 GPS 좌표 · 로컬 테스트 저장</span>
+  </button>
 
   <nav class="tabbar" aria-label="주요 탭">
     <button type="button" class="tab-btn is-active" data-action="tab" data-tab="map"><span class="tab-ico">🗺️</span>지도</button>
@@ -1115,6 +1184,11 @@
       labelAt: [35.4193, 129.1572],
       poly: [[35.4215,129.1665],[35.4220,129.1750],[35.4195,129.1800],[35.4135,129.1795],[35.4105,129.1740],[35.4110,129.1675],[35.4155,129.1655],[35.4200,129.1650]],
       slots: [ { lat: 35.4203, lng: 129.1672, lab: 'top' }, { lat: 35.4122, lng: 129.1768, lab: 'bot' }, { lat: 35.4168, lng: 129.1682, lab: 'bot' } ]
+    },
+    /* 실제 GPS가 덕계·평산·서창 데모 폴리곤 밖일 때 쓰는 표시용 동네 (ZONE_ORDER에는 넣지 않아 잠금·출발 동네 UI는 그대로) */
+    nearby: {
+      name: '내 주변', short: '내 주변',
+      center: [35.3736, 129.1575], labelAt: [35.3736, 129.1575], poly: [], slots: []
     }
   };
   const ZONE_ORDER = ['deokgye', 'pyeongsan', 'seochang'];
@@ -1270,6 +1344,9 @@
 
   /* ================= gameplay helpers ================= */
   function findSpot(id) { return S.spots.find((s) => s.id === id) || null; }
+  /* 실제 GPS로 꽂은 스팟은 데모 동네 잠금과 무관하게 항상 열린 내 스팟으로 취급 */
+  function spotLocked(sp) { return !sp || (!sp.gps && S.unlocked.indexOf(sp.zone) === -1); }
+  function gpsZoneFor(lat, lng) { return zoneAtLatLng({ lat: lat, lng: lng }) || 'nearby'; }
   function levelFor(xp) {
     let cur = LEVELS[0];
     for (const l of LEVELS) if (xp >= l.min) cur = l;
@@ -1518,7 +1595,7 @@
     return ROLES[sp.role] ? ROLES[sp.role].emoji : '📍';
   }
   function pinHTML(sp) {
-    const locked = S.unlocked.indexOf(sp.zone) === -1;
+    const locked = spotLocked(sp);
     const cls = 'pin dhk-pin role-' + sp.role + ' state-' + sp.state + (sp.myRole ? ' is-mine' : '') + (locked ? ' is-locked' : '');
     return '<div class="' + cls + '" data-spot="' + esc(sp.id) + '"' + (sp.lab === 'top' ? ' data-lab="top"' : '') + '>' +
       '<span class="pin-dot">' + pinEmoji(sp) + '</span>' +
@@ -1545,7 +1622,7 @@
     });
     LH.pinLayer.clearLayers();
     S.spots.forEach(function (sp) {
-      const locked = S.unlocked.indexOf(sp.zone) === -1;
+      const locked = spotLocked(sp);
       const offset = (sp.myRole ? 400 : 0) + (sp.state === 'open' ? 200 : 0) + (locked ? -40 : 0);
       const m = L.marker([sp.lat, sp.lng], {
         icon: L.divIcon({ className: 'dhk-mk', html: pinHTML(sp), iconSize: [44, 44], iconAnchor: [22, 22] }),
@@ -1562,7 +1639,7 @@
 
   /* ================= render: quests ================= */
   function questCardHTML(sp) {
-    const locked = S.unlocked.indexOf(sp.zone) === -1;
+    const locked = spotLocked(sp);
     const open = sp.state === 'open';
     let status;
     if (locked) status = '<div class="quest-status lock">🔒 ' + ZONES[sp.zone].name + ' 잠김 — 구경만 가능</div>';
@@ -1579,8 +1656,8 @@
 
   function renderQuests() {
     const all = S.spots.filter(function (s) { return s.role === 'prophet'; });
-    const mine = all.filter(function (s) { return S.unlocked.indexOf(s.zone) !== -1; });
-    const lockedList = all.filter(function (s) { return S.unlocked.indexOf(s.zone) === -1; });
+    const mine = all.filter(function (s) { return !spotLocked(s); });
+    const lockedList = all.filter(function (s) { return spotLocked(s); });
     const isMine = ui.questFilter !== 'locked';
     const list = (isMine ? mine : lockedList).slice().sort(function (a, b) {
       return ((b.state === 'open') ? 1 : 0) - ((a.state === 'open') ? 1 : 0);
@@ -1728,7 +1805,7 @@
         return '<div class="cut-card is-empty"><div class="cut-photo"><span class="cut-empty-bg">📍</span></div>' +
           '<div class="cut-body"><div class="cut-title">' + c.stamp + '</div><div class="cut-meta">아직 주인공 없음</div></div></div>';
       }
-      const locked = S.unlocked.indexOf(sp.zone) === -1;
+      const locked = spotLocked(sp);
       const sel = ui.narouterSelected === sp.id;
       return '<button type="button" class="cut-card' + (sel ? ' is-selected' : '') + '" data-action="narouter-cut" data-id="' + sp.id + '">' +
         '<span class="cut-photo">' + photoMarkup(sp) +
@@ -1744,7 +1821,7 @@
     let actionHtml = '';
     if (selectedCut && selectedCut.spot) {
       const sp = selectedCut.spot;
-      const locked = S.unlocked.indexOf(sp.zone) === -1;
+      const locked = spotLocked(sp);
       let sub = cutMetaText(selectedCut);
       if (locked) sub += ' · 🔒 잠김 (구경 OK)';
       else if (selectedCut.pending) sub += ' · 콜럼버스 도전 가능';
@@ -1870,7 +1947,7 @@
     if (!ui.sheetSpot) { root.hidden = true; root.innerHTML = ''; return; }
     const sp = findSpot(ui.sheetSpot);
     if (!sp) { ui.sheetSpot = null; root.hidden = true; root.innerHTML = ''; return; }
-    const locked = S.unlocked.indexOf(sp.zone) === -1;
+    const locked = spotLocked(sp);
     const chipTxt = ZONES[sp.zone].name + (locked ? ' · 🔒' : '');
     const roleStamp = sp.role === 'prophet'
       ? (sp.state === 'open' ? '🔥 예언자 · 오픈' : '🔮 예언자')
@@ -1878,6 +1955,7 @@
     const chips = [];
     if (sp.levelTag) chips.push('<span class="tag tag-gold">' + esc(sp.levelTag) + '</span>');
     if (sp.myRole) chips.push('<span class="tag tag-mine">내 역할 · ' + ROLES[sp.myRole].name + '</span>');
+    if (sp.gps) chips.push('<span class="tag tag-gps">📍 실제 GPS 좌표 · 로컬 테스트 저장</span>');
     if (sp.role === 'pioneer' && !sp.levelTag) chips.push('<span class="tag tag-gold">🚩 개척자 등록</span>');
     root.innerHTML =
       '<div class="sheet-backdrop" data-action="close-sheet"></div>' +
@@ -1903,17 +1981,17 @@
     ui.sheetSpot = id;
     const sp = findSpot(id);
     if (sp && LH.map) { try { LH.map.panTo([sp.lat, sp.lng], { animate: true, duration: .35 }); } catch (e) {} }
-    renderSheet(); syncScrollLock();
+    renderSheet(); syncScrollLock(); syncGpsChip();
   }
-  function closeSheet() { ui.sheetSpot = null; renderSheet(); syncScrollLock(); }
+  function closeSheet() { ui.sheetSpot = null; renderSheet(); syncScrollLock(); syncGpsChip(); }
   function syncScrollLock() { document.body.classList.toggle('locked-scroll', !!(ui.sheetSpot || ui.modal)); }
 
   /* ================= modal ================= */
-  function openModal(obj) { ui.modal = obj; if (obj.type === 'invite') ui.inviteStep = 1; renderModal(); syncScrollLock(); syncPickMarker(); }
+  function openModal(obj) { ui.modal = obj; if (obj.type === 'invite') ui.inviteStep = 1; renderModal(); syncScrollLock(); syncPickMarker(); syncGpsChip(); }
   function closeModal() {
     ui.modal = null; ui.inviteStep = 1;
     const root = $('#modalRoot'); root.hidden = true; root.innerHTML = '';
-    syncScrollLock(); syncPickMarker();
+    syncScrollLock(); syncPickMarker(); syncGpsChip();
   }
   function resetForm() { ui.form = { title: '', memo: '' }; }
 
@@ -2030,20 +2108,32 @@
 
   function prophecyModalHTML() {
     const m = ui.modal;
+    const isGps = !!(m.gps && typeof m.gps.lat === 'number' && typeof m.gps.lng === 'number');
     const zonePicker = S.unlocked.map(function (z) {
       return '<button type="button" class="zone-pick' + (m.zone === z ? ' is-sel' : '') + '" data-action="pick-zone" data-zone="' + z + '">' + ZONES[z].name + '</button>';
     }).join('');
-    const pickedHtml = m.picked
-      ? '<div class="picked-box">📍 ' + ZONES[m.zone].name + ' · 지도에서 고른 자리에 꽂아요<span>' + Number(m.picked.lat).toFixed(5) + ', ' + Number(m.picked.lng).toFixed(5) + '</span></div>'
-      : '';
+    let pickedHtml = '';
+    if (isGps) {
+      const accTxt = (typeof m.gps.accuracy === 'number' && isFinite(m.gps.accuracy) && m.gps.accuracy > 0) ? ' · ±' + Math.round(m.gps.accuracy) + 'm' : '';
+      pickedHtml = '<div class="picked-box gps-picked">📍 지금 내 위치에 꽂아요<span>' + Number(m.gps.lat).toFixed(5) + ', ' + Number(m.gps.lng).toFixed(5) + accTxt + '</span></div>' +
+        '<div class="gps-badge">📍 실제 GPS 좌표 · 로컬 테스트 저장</div>';
+    } else if (m.picked) {
+      pickedHtml = '<div class="picked-box">📍 ' + ZONES[m.zone].name + ' · 지도에서 고른 자리에 꽂아요<span>' + Number(m.picked.lat).toFixed(5) + ', ' + Number(m.picked.lng).toFixed(5) + '</span></div>';
+    }
+    const inPoly = isGps && !!zoneAtLatLng({ lat: m.gps.lat, lng: m.gps.lng });
+    const zoneField = isGps
+      ? '<div class="field"><label>동네</label><div class="gps-zone-note">' + esc(ZONES[m.zone] ? ZONES[m.zone].name : '내 주변') + (inPoly ? ' · GPS 위치 기준' : ' · 덕계·평산·서창 밖(내 주변)') + '</div></div>'
+      : '<div class="field"><label>' + (m.picked ? '동네 (다른 동네를 고르면 기본 자리로 꽂혀요)' : '동네 (열린 동네에서 선택)') + '</label><div class="zone-picker">' + zonePicker + '</div></div>';
+    const headTitle = isGps ? '📍 여기에 핀 꽂기' : '🔮 예언 깃발 꽂기';
+    const headAria = isGps ? '현재 위치에 핀 꽂기' : '예언 깃발 꽂기';
     return '<div class="modal-backdrop" data-action="close-modal"></div>' +
-      '<div class="modal-card modal-sheet" role="dialog" aria-modal="true" aria-label="예언 깃발 꽂기">' +
-      '<div class="modal-head"><h2 class="modal-title">🔮 예언 깃발 꽂기</h2><button type="button" class="icon-close" data-action="close-modal" aria-label="닫기">✕</button></div>' +
+      '<div class="modal-card modal-sheet" role="dialog" aria-modal="true" aria-label="' + headAria + '">' +
+      '<div class="modal-head"><h2 class="modal-title">' + headTitle + '</h2><button type="button" class="icon-close" data-action="close-modal" aria-label="닫기">✕</button></div>' +
       '<div class="guide-box"><strong>예언자 규칙</strong><span>집에서 핀만 찍어 두세요. <b>이웃 공감 2개 + 30분</b>이 지나면 퀘스트가 열려요. 열린 퀘스트의 첫 직찍은 콜럼버스가 <b>+50 XP</b>!</span></div>' +
       pickedHtml +
-      '<div class="field"><label for="fTitle">예언할 장소 이름</label><input id="fTitle" type="text" maxlength="30" placeholder="예: 덕계천 다리 위 노을" value="' + esc(ui.form.title) + '"></div>' +
+      '<div class="field"><label for="fTitle">' + (isGps ? '핀을 꽂을 장소 이름' : '예언할 장소 이름') + '</label><input id="fTitle" type="text" maxlength="30" placeholder="' + (isGps ? '예: 지금 내 위치 앞 공원' : '예: 덕계천 다리 위 노을') + '" value="' + esc(ui.form.title) + '"></div>' +
       '<div class="field"><label for="fMemo">한 줄 예언 메모 (선택)</label><textarea id="fMemo" maxlength="90" placeholder="언제, 어떤 장면이 펼쳐지나요?">' + esc(ui.form.memo) + '</textarea></div>' +
-      '<div class="field"><label>' + (m.picked ? '동네 (다른 동네를 고르면 기본 자리로 꽂혀요)' : '동네 (열린 동네에서 선택)') + '</label><div class="zone-picker">' + zonePicker + '</div></div>' +
+      zoneField +
       (m.error ? '<p class="form-err" role="alert">' + esc(m.error) + '</p>' : '') +
       '<button type="button" class="btn btn-amber block lg" style="margin-top:12px" data-action="confirm-prophecy">🔮 예언 깃발 투척하기 (+10 XP)</button>' +
       '<p class="modal-hint">꽂은 뒤 상세 화면에서 <b>테스트용 30분 건너뛰기</b>와 <b>공감 +1</b>로 바로 열어 볼 수 있어요.</p>' +
@@ -2088,7 +2178,7 @@
   function actionConcede(id) {
     const sp = findSpot(id);
     if (!sp || sp.role !== 'prophet' || sp.state !== 'waiting') return;
-    if (S.unlocked.indexOf(sp.zone) === -1) return;
+    if (spotLocked(sp)) return;
     const need = sp.need || 2;
     sp.agree = Math.min(need, (sp.agree || 0) + 1);
     if (sp.agree >= need && isWaitReady(sp)) {
@@ -2107,7 +2197,7 @@
   function actionSkipWait(id) {
     const sp = findSpot(id);
     if (!sp || sp.role !== 'prophet' || sp.state !== 'waiting') return;
-    if (S.unlocked.indexOf(sp.zone) === -1) return;
+    if (spotLocked(sp)) return;
     sp.waitReady = true; sp.waitUntil = 0;
     if ((sp.agree || 0) >= (sp.need || 2)) {
       sp.state = 'open';
@@ -2123,7 +2213,7 @@
   function actionLikeReceive(id) {
     const sp = findSpot(id);
     if (!sp || !sp.myRole || sp.myRole === 'prophet') return;
-    if (S.unlocked.indexOf(sp.zone) === -1) return;
+    if (spotLocked(sp)) return;
     sp.likes = (sp.likes || 0) + 1;
     const res = addXP(2);
     renderAll();
@@ -2134,7 +2224,7 @@
 
   function actionLikeGive(id) {
     const sp = findSpot(id);
-    if (!sp || S.unlocked.indexOf(sp.zone) === -1) return;
+    if (spotLocked(sp)) return;
     sp.likes = (sp.likes || 0) + 1;
     save();
     renderAll();
@@ -2230,7 +2320,7 @@
   function openCameraModal(kind, spotId) {
     const sp = spotId ? findSpot(spotId) : null;
     resetForm();
-    openModal({ type: 'camera', kind: kind, spotId: spotId || null, zone: (sp && S.unlocked.indexOf(sp.zone) !== -1) ? sp.zone : S.starter, photoKey: null, photoData: null, error: '' });
+    openModal({ type: 'camera', kind: kind, spotId: spotId || null, zone: (sp && ZONE_ORDER.indexOf(sp.zone) !== -1 && !spotLocked(sp)) ? sp.zone : S.starter, photoKey: null, photoData: null, error: '' });
   }
   function pickSample(key) {
     if (!ui.modal || ui.modal.type !== 'camera') return;
@@ -2290,9 +2380,18 @@
     if (!ui.modal || ui.modal.type !== 'prophecy') return;
     const title = ui.form.title.trim();
     if (!title) { ui.modal.error = '장소 이름을 적어 주세요. (예: 덕계천 다리 위 노을)'; renderModal(); return; }
-    const zone = (ui.modal.zone && S.unlocked.indexOf(ui.modal.zone) !== -1) ? ui.modal.zone : S.starter;
-    const picked = (ui.modal.picked && ui.modal.zone === zone) ? ui.modal.picked : null;
+    const gps = (ui.modal.gps && typeof ui.modal.gps.lat === 'number' && typeof ui.modal.gps.lng === 'number') ? ui.modal.gps : null;
+    let zone, picked;
+    if (gps) {
+      /* 실제 GPS 좌표: 폴리곤 안이면 그 동네, 밖이면 '내 주변' — 데모 동네 잠금과 무관하게 꽂힘 */
+      zone = gpsZoneFor(gps.lat, gps.lng);
+      picked = { lat: gps.lat, lng: gps.lng, lab: 'top' };
+    } else {
+      zone = (ui.modal.zone && S.unlocked.indexOf(ui.modal.zone) !== -1) ? ui.modal.zone : S.starter;
+      picked = (ui.modal.picked && ui.modal.zone === zone) ? ui.modal.picked : null;
+    }
     const sp = makeNewSpot(zone, 'prophet', title, ui.form.memo.trim(), picked);
+    if (gps) { sp.gps = true; sp.gpsAccuracy = gps.accuracy; sp.gpsAt = gps.at || Date.now(); }
     ui.pickLatLng = null;
     sp.state = 'waiting'; sp.agree = 0; sp.need = 2; sp.waitReady = false; sp.waitUntil = Date.now() + 30 * 60 * 1000;
     sp.author = '정석 님'; sp.photo = 'pending'; sp.myRole = 'prophet';
@@ -2815,6 +2914,109 @@
 
   /* ================= real Leaflet map ================= */
   const LH = { map: null, pinLayer: null, zoneLayer: null, zoneLabelLayer: null, tiles: null, tileOk: 0, tileErr: 0, pickMarker: null };
+  /* 실제 GPS(navigator.geolocation) 위치 상태 — 파란 점·정확도 원·하단 핀 칩을 여기서 관리 */
+  const GPS = { active: false, lat: null, lng: null, accuracy: null, at: 0, busy: false, marker: null, circle: null };
+
+  function gpsErrText(err) {
+    const code = err && err.code;
+    if (code === 1) return '📍 위치 권한이 꺼져 있어요. 브라우저 설정에서 이 사이트의 위치 접근을 허용해 주세요.';
+    if (code === 2) return '📡 지금은 위치를 확인할 수 없어요. 잠시 뒤에 다시 시도해 주세요.';
+    if (code === 3) return '⏱️ 위치를 찾는 데 시간이 너무 오래 걸려요. 다시 시도해 주세요.';
+    return '📍 위치를 확인하지 못했어요. 잠시 뒤에 다시 시도해 주세요.';
+  }
+
+  function syncGpsChip() {
+    const chip = $('#gpsChip');
+    if (chip) {
+      const show = !!(GPS.active && ui.tab === 'map' && !ui.modal && !ui.sheetSpot);
+      chip.hidden = !show;
+      document.body.classList.toggle('gps-chip-on', show);
+      const meta = $('#gpsChipMeta');
+      if (show && meta) {
+        meta.textContent = Number(GPS.lat).toFixed(5) + ', ' + Number(GPS.lng).toFixed(5) +
+          (GPS.accuracy != null ? ' · ±' + Math.round(GPS.accuracy) + 'm' : '') + ' · 실제 GPS 좌표 · 로컬 테스트 저장';
+      }
+    }
+    const btn = $('#btnLocate');
+    if (btn) {
+      btn.classList.toggle('is-live', !!GPS.active && !GPS.busy);
+      btn.classList.toggle('is-busy', !!GPS.busy);
+      btn.textContent = GPS.busy ? '🛰️ 찾는 중…' : '📍 내 위치';
+    }
+  }
+
+  function drawGpsOnMap(lat, lng, accuracy) {
+    if (!LH.map || typeof L === 'undefined') return;
+    if (GPS.marker) { try { LH.map.removeLayer(GPS.marker); } catch (e) {} GPS.marker = null; }
+    if (GPS.circle) { try { LH.map.removeLayer(GPS.circle); } catch (e) {} GPS.circle = null; }
+    const acc = (typeof accuracy === 'number' && isFinite(accuracy) && accuracy > 0) ? accuracy : 0;
+    if (acc > 0) {
+      GPS.circle = L.circle([lat, lng], {
+        radius: acc, className: 'gps-accuracy', color: '#2F7BF6', weight: 2,
+        fillColor: '#2F7BF6', fillOpacity: 0.16, interactive: false
+      }).addTo(LH.map);
+    }
+    const html = '<div class="gps-dot" data-gps="dot"><span class="gps-dot-pulse"></span><span class="gps-dot-core"></span><span class="gps-dot-label">내 위치</span></div>';
+    GPS.marker = L.marker([lat, lng], {
+      icon: L.divIcon({ className: 'gps-dot-mk', html: html, iconSize: [22, 22], iconAnchor: [11, 11] }),
+      interactive: false, keyboard: false, zIndexOffset: 900
+    }).addTo(LH.map);
+  }
+
+  function locateMe() {
+    if (GPS.busy) return;
+    if (!navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function') {
+      toast('📵 이 브라우저에서는 위치 기능을 사용할 수 없어요.');
+      return;
+    }
+    GPS.busy = true;
+    syncGpsChip();
+    let settled = false;
+    function finish() { GPS.busy = false; syncGpsChip(); }
+    try {
+      navigator.geolocation.getCurrentPosition(function (pos) {
+        if (settled) return;
+        settled = true;
+        const c = pos && pos.coords;
+        if (!c || typeof c.latitude !== 'number' || typeof c.longitude !== 'number' || !isFinite(c.latitude) || !isFinite(c.longitude)) {
+          finish();
+          toast('📍 위치 정보를 읽지 못했어요. 다시 시도해 주세요.');
+          return;
+        }
+        GPS.active = true; GPS.lat = c.latitude; GPS.lng = c.longitude;
+        GPS.accuracy = (typeof c.accuracy === 'number' && isFinite(c.accuracy) && c.accuracy > 0) ? c.accuracy : null;
+        GPS.at = Date.now();
+        drawGpsOnMap(GPS.lat, GPS.lng, GPS.accuracy);
+        if (LH.map) {
+          /* flyTo의 중간 줌 타일까지 불러오며 요청이 중단되는 것을 피해, 한 번에 목표 줌으로 부드럽게 이동 */
+          try { LH.map.setView([GPS.lat, GPS.lng], 17, { animate: true, duration: 0.45 }); } catch (e) { try { LH.map.setView([GPS.lat, GPS.lng], 17); } catch (e2) {} }
+        }
+        finish();
+        vibrate(30);
+        toast('📍 현재 위치를 찾았어요' + (GPS.accuracy != null ? ' · 오차 약 ' + Math.round(GPS.accuracy) + 'm' : ''));
+      }, function (err) {
+        if (settled) return;
+        settled = true;
+        finish();
+        toast(gpsErrText(err), 3400);
+      }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 10000 });
+    } catch (e) {
+      if (!settled) { settled = true; finish(); }
+      toast(gpsErrText(e), 3400);
+    }
+  }
+
+  function openGpsPinModal() {
+    if (!GPS.active || typeof GPS.lat !== 'number' || typeof GPS.lng !== 'number') {
+      toast('📍 먼저 <b>내 위치</b>로 현재 위치를 찾아 주세요');
+      return;
+    }
+    if (ui.tab !== 'map') switchTab('map');
+    exitPickMode();
+    resetForm();
+    const gz = gpsZoneFor(GPS.lat, GPS.lng);
+    openModal({ type: 'prophecy', zone: gz, gps: { lat: GPS.lat, lng: GPS.lng, accuracy: GPS.accuracy, at: GPS.at, zone: gz }, picked: { lat: GPS.lat, lng: GPS.lng }, error: '' });
+  }
 
   function zoneAtLatLng(latlng) {
     const lat = latlng.lat, lng = latlng.lng;
@@ -2898,6 +3100,7 @@
     if (tab !== 'map') exitPickMode();
     ui.tab = tab;
     updateTabbar();
+    syncGpsChip();
     if (tab === 'map' && LH.map) { try { LH.map.invalidateSize(); } catch (e) {} }
     try { window.scrollTo({ top: 0, behavior: 'auto' }); } catch (e) { window.scrollTo(0, 0); }
   }
@@ -2958,6 +3161,8 @@
       case 'narouter-go': narouterGo(id); break;
       case 'reset-request': openModal({ type: 'reset' }); break;
       case 'reset-confirm': doReset(); break;
+      case 'locate-me': locateMe(); break;
+      case 'gps-pin': openGpsPinModal(); break;
       case 'ob-open': obOpen(true); break;
     }
   });
@@ -3019,7 +3224,7 @@
     setTimeout(fitAllSpots, 120);
   }
   updateTabbar();
-  window.__dhk = { get map() { return LH.map; }, get state() { return S; }, get ui() { return ui; }, get ob() { return OB; }, fitAllSpots: fitAllSpots };
+  window.__dhk = { get map() { return LH.map; }, get state() { return S; }, get ui() { return ui; }, get ob() { return OB; }, get gps() { return GPS; }, fitAllSpots: fitAllSpots };
   setInterval(tick, 1000);
   if (!obIsDone()) {
     setTimeout(function () { if (!OB.active && !obIsDone()) obOpen(false); }, 250);
