@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# 동네 한 컷 실제 지도 웹앱 배포 스크립트
-# 전제: nowave1004/dongnae-hankut 저장소가 (빈 저장소로) 이미 생성되어 있을 것.
+# 동네 한 컷 · one-cut 실제 지도(+1분 튜토리얼) 웹앱 배포 스크립트
+# 전제: nowave1004/one-cut 저장소가 PUBLIC으로 있고 main 브랜치가 푸시되어 있을 것.
 # 사용: bash tools/deploy.sh
 set -u
 cd "$(dirname "$0")/.."
-REPO="nowave1004/dongnae-hankut"
-URL="https://nowave1004.github.io/dongnae-hankut/"
+REPO="nowave1004/one-cut"
+URL="https://nowave1004.github.io/one-cut/"
 
 echo "== 1) push main + tags =="
-git push -u origin main --tags || { echo "PUSH_FAILED — 저장소가 있는지/권한을 확인하세요"; exit 1; }
+git push -u origin main --tags || { echo "PUSH_FAILED — 저장소/권한을 확인하세요"; exit 1; }
 git rev-parse HEAD
 git tag -l
 
@@ -33,5 +33,5 @@ for i in $(seq 1 40); do
   sleep 12
 done
 
-echo "== 4) live verify (Playwright 390x844) =="
+echo "== 4) live verify (Playwright 390x844 — tutorial + regression) =="
 python3 tools/verify_live.py "$URL" /workspace/downloads live
