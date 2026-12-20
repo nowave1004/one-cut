@@ -685,6 +685,21 @@
     transition: transform .12s ease-out;
   }
   .ob-skip:active { transform: scale(.95); }
+  /* ← 이전: every onboarding step except Screen 1 splash, compact pill at the left of the top bar */
+  .ob-back {
+    flex: none; display: inline-flex; align-items: center; justify-content: center;
+    min-height: 34px; padding: 0 11px 0 8px; border-radius: 999px;
+    background: rgba(10, 16, 32, .56); border: 1px solid rgba(255, 255, 255, .16);
+    -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+    color: #fff; font-size: 11px; font-weight: 800; white-space: nowrap; letter-spacing: -0.01em;
+    transition: transform .12s ease-out, background .15s ease;
+  }
+  .ob-back:active { transform: scale(.95); background: rgba(10, 16, 32, .78); }
+  /* narrow screens: keep the step chip / demo badge concise so the 4 top-bar items never overlap (textContent stays full) */
+  @media (max-width: 430px) { .ob-demo-x { display: none; } }
+  @media (max-width: 379px) { .ob-step-mid, .ob-step-word { display: none; } .ob-step-n { margin-right: 4px; } }
+  .ob-splash.is-paused .ob-splash-load i { animation: none; transform: scaleX(.42); opacity: .7; }
+  .ob-splash.is-paused .ob-splash-hint { animation: none; opacity: .9; }
 
   /* --- Screen 1: loading splash --- */
   .ob-splash {
@@ -2395,12 +2410,32 @@
   const OB = {
     active: false, step: 'idle', photo: null,
     form: { title: '', memo: '' },
-    splashTimer: null, stream: null, videoLive: false, camToken: 0
+    splashTimer: null, stream: null, videoLive: false, camToken: 0,
+    r1: null, ignorePop: false
+  };
+  /* one-step back map: '← 이전' button and Android hardware/gesture Back (popstate) both use this */
+  const OB_BACK = {
+    'r1-camera': 'splash', 'r1-compose': 'r1-camera', 'r1-done': 'r1-compose',
+    'r2-picker': 'r1-done', 'r2-compose': 'r2-picker', 'r2-done': 'r2-compose'
   };
 
   function obIsDone() { try { return localStorage.getItem(K.obDone) === '1'; } catch (e) { return false; } }
   function obMarkDone() { try { localStorage.setItem(K.obDone, '1'); } catch (e) {} }
   function obScene(key) { return OB_SCENES.find(function (s) { return s.key === key; }) || OB_SCENES[0]; }
+
+  /* history sentinel: one entry on top of the page entry while #obOverlay is open.
+     Forward steps replace the sentinel's obStep; popstate steps back inside the overlay instead of leaving one-cut. */
+  function obHistSync(step) {
+    try {
+      if (history.state && history.state.dhkOb) history.replaceState({ dhkOb: true, obStep: step }, '');
+      else history.pushState({ dhkOb: true, obStep: step }, '');
+    } catch (e) {}
+  }
+  function obHistRelease() {
+    try {
+      if (history.state && history.state.dhkOb) { OB.ignorePop = true; history.back(); }
+    } catch (e) { OB.ignorePop = false; }
+  }
 
   function obStopCamera() {
     OB.camToken++;
@@ -2434,17 +2469,20 @@
     } catch (e) {}
   }
 
-  function obTopHTML(stepTxt) {
+  function obTopHTML(roundNo, roundEmoji, roundName) {
+    /* textContent stays the full '1/2 · 🧭 콜럼버스 체험' / '체험용 · 실제 저장 안 됨';
+       CSS hides the .ob-step-mid/.ob-step-word and .ob-demo-x spans on narrow screens → '1/2 콜럼버스' / '체험용' */
     return '<div class="ob-top">' +
-      '<span class="ob-step">' + stepTxt + '</span>' +
-      '<span class="ob-demo">체험용 · 실제 저장 안 됨</span>' +
+      '<button type="button" class="ob-back" data-action="ob-back" aria-label="이전 단계로">← 이전</button>' +
+      '<span class="ob-step"><span class="ob-step-n">' + roundNo + '</span><span class="ob-step-mid"> · ' + roundEmoji + '</span><span class="ob-step-tail"> ' + roundName + '<span class="ob-step-word"> 체험</span></span></span>' +
+      '<span class="ob-demo">체험용<span class="ob-demo-x"> · 실제 저장 안 됨</span></span>' +
       '<button type="button" class="ob-skip" data-action="ob-skip">건너뛰기</button>' +
       '</div>';
   }
 
-  function obSplashHTML() {
+  function obSplashHTML(paused) {
     return '<div class="ob-stage">' +
-      '<section class="ob-screen ob-splash" data-ob-step="splash" role="dialog" aria-label="동네 한 컷 시작">' +
+      '<section class="ob-screen ob-splash' + (paused ? ' is-paused' : '') + '" data-ob-step="splash" role="dialog" aria-label="동네 한 컷 시작">' +
       '<div class="ob-splash-stars" aria-hidden="true"></div>' +
       '<div class="ob-splash-horizon" aria-hidden="true"></div>' +
       '<button type="button" class="ob-skip ob-splash-skip" data-action="ob-splash-skip">건너뛰기</button>' +
@@ -2491,7 +2529,7 @@
       (isR1 ? '<video class="ob-vf-video" id="obVideo" autoplay playsinline muted hidden></video>' : '') +
       '<div class="ob-vf-shade"></div>' +
       '</div>' +
-      obTopHTML(stepTxt) +
+      obTopHTML(isR1 ? '1/2' : '2/2', isR1 ? '🧭' : '🔮', isR1 ? '콜럼버스' : '예언자') +
       '<div class="ob-guide' + (isR1 ? '' : ' ob-guide-pick') + '">' + center + '</div>' +
       '<div class="ob-bottom">' + bottom + '</div>' +
       '</section></div>';
@@ -2511,7 +2549,7 @@
       '<section class="ob-screen ob-compose" data-ob-step="' + (isR1 ? 'r1-compose' : 'r2-compose') + '" role="dialog" aria-label="' + badge + '">' +
       '<div class="ob-photo-bg"><img class="ob-bg-img" src="' + src + '" alt="체험에 고른 동네 사진"></div>' +
       '<div class="ob-photo-scrim" aria-hidden="true"></div>' +
-      obTopHTML(stepTxt) +
+      obTopHTML(isR1 ? '1/2' : '2/2', isR1 ? '🧭' : '🔮', isR1 ? '콜럼버스' : '예언자') +
       '<div class="ob-sheet">' +
       '<div class="ob-badges"><span class="ob-role-badge ' + roleCls + '">' + badge + '</span><span class="ob-not-saved">실제 저장 안 됨</span></div>' +
       '<h2>' + (isR1 ? '발견한 동네 순간을 남겨 보세요' : '궁금한 동네 장소를 찜해 보세요') + '</h2>' +
@@ -2545,7 +2583,7 @@
       '<section class="ob-screen ob-done" data-ob-step="' + (isR1 ? 'r1-done' : 'r2-done') + '" role="dialog" aria-label="' + title + '">' +
       '<div class="ob-photo-bg ob-done-bg"><img src="' + img + '" alt=""></div>' +
       '<div class="ob-done-scrim" aria-hidden="true"></div>' +
-      obTopHTML(stepTxt) +
+      obTopHTML(isR1 ? '1/2' : '2/2', isR1 ? '🧭' : '🔮', isR1 ? '콜럼버스' : '예언자') +
       '<div class="ob-done-wrap"><div class="ob-done-card">' +
       '<div class="ob-stamp">' + stamp + '</div>' +
       '<div class="' + icoCls + '">' + icon + '</div>' +
@@ -2557,18 +2595,26 @@
       '</section></div>';
   }
 
-  function obGo(step) {
+  function obGo(step, opts) {
+    opts = opts || {};
     clearTimeout(OB.splashTimer);
     OB.splashTimer = null;
+    /* keep the round-1 photo/form so stepping back from round 2 restores the round-1 screens */
+    if (OB.step === 'r1-done' && step !== 'r1-compose' && step !== 'r1-done') {
+      OB.r1 = { photo: OB.photo, form: { title: OB.form.title, memo: OB.form.memo } };
+    }
     if (step !== 'r1-camera') obStopCamera();
     OB.step = step;
     const root = $('#obOverlay');
     if (!root) return;
+    if (OB.active) obHistSync(step);
     if (step === 'splash') {
-      root.innerHTML = obSplashHTML();
-      OB.splashTimer = setTimeout(function () {
-        if (OB.active && OB.step === 'splash') obGo('r1-camera');
-      }, 2200);
+      root.innerHTML = obSplashHTML(!!opts.paused);
+      if (!opts.paused) {
+        OB.splashTimer = setTimeout(function () {
+          if (OB.active && OB.step === 'splash') obGo('r1-camera');
+        }, 2200);
+      }
       return;
     }
     if (step === 'r1-camera') { root.innerHTML = obCameraHTML('r1'); obStartCamera(); return; }
@@ -2579,6 +2625,23 @@
     if (step === 'r2-done') { root.innerHTML = obDoneHTML('r2'); vibrate(30); return; }
   }
 
+  /* one step back inside the onboarding overlay (same path for the '← 이전' button and Android Back). */
+  function obBack() {
+    if (!OB.active) return false;
+    const cur = OB.step;
+    const prev = OB_BACK[cur];
+    if (!prev) return false;
+    if (cur === 'r1-compose' && prev === 'r1-camera') OB.form = { title: '', memo: '' };
+    if (cur === 'r2-compose' && prev === 'r2-picker') OB.form = { title: '', memo: '' };
+    if (cur === 'r2-picker' && prev === 'r1-done' && OB.r1) {
+      OB.photo = OB.r1.photo;
+      OB.form = { title: OB.r1.form.title, memo: OB.r1.form.memo };
+    }
+    if (prev === 'splash') { obGo('splash', { paused: true }); return true; }
+    obGo(prev);
+    return true;
+  }
+
   function obOpen(fromHeader) {
     if (OB.active) return;
     if (ui.modal) closeModal();
@@ -2587,6 +2650,7 @@
     OB.active = true;
     OB.photo = null;
     OB.form = { title: '', memo: '' };
+    OB.r1 = null;
     document.body.classList.add('ob-lock');
     const root = $('#obOverlay');
     if (!root) return;
@@ -2602,9 +2666,11 @@
     OB.step = 'idle';
     OB.photo = null;
     OB.form = { title: '', memo: '' };
+    OB.r1 = null;
     document.body.classList.remove('ob-lock');
     const root = $('#obOverlay');
     if (root) { root.hidden = true; root.innerHTML = ''; }
+    obHistRelease();
     obMarkDone();
     switchTab('map');
     if (LH.map) { try { LH.map.invalidateSize(); } catch (e) {} }
@@ -2698,6 +2764,7 @@
         return;
       }
       const a = el.dataset.action;
+      if (a === 'ob-back') { obBack(); return; }
       if (a === 'ob-splash-skip') { if (OB.step === 'splash') obGo('r1-camera'); return; }
       if (a === 'ob-skip') {
         obCloseToMap({ toast: '체험을 건너뛰었어요. 상단 <b>? 체험</b>으로 언제든 다시 볼 수 있어요.' });
@@ -2705,11 +2772,34 @@
       }
       if (a === 'ob-sample') { obPickSample(el.dataset.key); return; }
       if (a === 'ob-shutter') { obShutter(); return; }
-      if (a === 'ob-retake') { OB.form = { title: '', memo: '' }; obGo('r1-camera'); return; }
-      if (a === 'ob-repick') { OB.form = { title: '', memo: '' }; obGo('r2-picker'); return; }
+      if (a === 'ob-retake' || a === 'ob-repick') { obBack(); return; }
       if (a === 'ob-submit') { obSubmit(el.dataset.round); return; }
       if (a === 'ob-to-prophet') { obGo('r2-picker'); return; }
       if (a === 'ob-finish') { obFinish(); return; }
+    });
+    /* Android hardware / gesture Back inside #obOverlay: step back 1 screen instead of leaving one-cut.
+       While the overlay is open our history sentinel sits on top; popping it steps back and re-arms the sentinel. */
+    window.addEventListener('popstate', function () {
+      if (OB.ignorePop) {
+        OB.ignorePop = false;
+        /* closed via skip/finish just before: if the overlay was re-opened meanwhile, re-arm the sentinel */
+        if (OB.active) obHistSync(OB.step);
+        return;
+      }
+      if (!OB.active) return;
+      const st = history.state;
+      if (st && st.dhkOb && st.obStep && st.obStep !== OB.step && OB_BACK[OB.step] !== undefined) {
+        if (st.obStep === 'splash') { obGo('splash', { paused: true }); return; }
+        obGo(st.obStep);
+        return;
+      }
+      if (st && st.dhkOb && st.obStep === OB.step) return;
+      if (OB.step === 'splash') {
+        /* Back on Screen 1 releases the onboarding cleanly to the map (never out of the page) */
+        obCloseToMap({ toast: '체험을 닫았어요. 상단 <b>? 체험</b>으로 언제든 다시 볼 수 있어요.' });
+        return;
+      }
+      obBack();
     });
     root.addEventListener('input', function (e) {
       const tg = e.target;

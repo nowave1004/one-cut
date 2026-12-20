@@ -89,6 +89,62 @@ def ob_top_fit(page, w, label):
     check(label + ' — top bar (step + 체험용 배지 + 건너뛰기) fits without overlap', ok, g)
 
 
+def ob_top_full_fit(page, w, label, step_name):
+    """← 이전 + step chip + 체험용 배지 + 건너뛰기: 4 items inside viewport, no overlap, no clipped text."""
+    g = page.evaluate("""(w) => {
+      const root = document.getElementById('obOverlay');
+      if (!root || root.hidden) return null;
+      const sc = root.querySelector('[data-ob-step]');
+      const top = root.querySelector('.ob-top');
+      const step = root.querySelector('.ob-step');
+      const demo = root.querySelector('.ob-demo');
+      if (!top || !sc || !step || !demo) return null;
+      const kids = Array.from(top.children).map(e => { const b = e.getBoundingClientRect();
+        return {c: e.className.split(' ')[0], txt: e.textContent, l: +b.left.toFixed(2), r: +b.right.toFixed(2), w: +b.width.toFixed(2), sw: e.scrollWidth, cw: e.clientWidth}; });
+      let ok = top.scrollWidth <= top.clientWidth + 0.5;
+      for (const k of kids) { if (k.l < -0.5 || k.r > w + 0.5) ok = false; if (k.sw > k.cw + 1) ok = false; }
+      for (let i = 1; i < kids.length; i++) { if (kids[i-1].r > kids[i].l + 0.5) ok = false; }
+      return {step: sc.getAttribute('data-ob-step'), ok, kids, names: kids.map(k => k.c), sw: top.scrollWidth, cw: top.clientWidth,
+              iw: window.innerWidth,
+              backText: (root.querySelector('.ob-back') || {}).textContent || null,
+              stepInner: step.innerText.replace(/\\s+/g, ' ').trim(), stepText: step.textContent.replace(/\\s+/g, ' ').trim(),
+              demoInner: demo.innerText.replace(/\\s+/g, ' ').trim(), demoText: demo.textContent.replace(/\\s+/g, ' ').trim()};
+    }""", w)
+    ok = (g is not None and g['ok'] and g['step'] == step_name and
+          g['names'] == ['ob-back', 'ob-step', 'ob-demo', 'ob-skip'] and g['backText'].strip() == '← 이전')
+    check(label + ' — ← 이전 + step chip + 체험용 + 건너뛰기: 0 overlap, 0 overflow, 0 clipped text at %dpx' % w, ok, g)
+    return g
+
+
+def ob_check_top_bar(page, step_name):
+    """top bar fit on the current onboarding screen at 390×844 and 360×780, then restores 390×844."""
+    page.set_viewport_size({'width': 390, 'height': 844})
+    page.wait_for_timeout(220)
+    g390 = ob_top_full_fit(page, 390, '%s 390×844' % step_name, step_name)
+    page.set_viewport_size({'width': 360, 'height': 780})
+    page.wait_for_timeout(220)
+    g360 = ob_top_full_fit(page, 360, '%s 360×780' % step_name, step_name)
+    compact_ok = (g360 is not None and g360['stepInner'] in ('1/2 콜럼버스', '2/2 예언자') and g360['demoInner'] == '체험용' and
+                  g360['stepText'] in ('1/2 · 🧭 콜럼버스 체험', '2/2 · 🔮 예언자 체험') and g360['demoText'] == '체험용 · 실제 저장 안 됨')
+    check('%s 360×780 — compact visible copy (1/2 콜럼버스 · 체험용) keeps full text in DOM' % step_name, compact_ok,
+          g360 if g360 else None)
+    page.set_viewport_size({'width': 390, 'height': 844})
+    page.wait_for_timeout(220)
+    return g390, g360
+
+
+def ob_now(page):
+    return page.evaluate("""() => {
+      const root = document.getElementById('obOverlay');
+      const sc = root && root.querySelector('[data-ob-step]');
+      return {step: window.__dhk.ob.step, domStep: sc ? sc.getAttribute('data-ob-step') : null,
+              hidden: !root || root.hidden, active: window.__dhk.ob.active, url: location.href,
+              splashTimer: window.__dhk.ob.splashTimer === null ? null : 'set',
+              hs: history.state, mark: window.__obDocMark || null,
+              overlayHtml: root ? root.innerHTML.length : 0};
+    }""")
+
+
 def ob_state(page):
     return page.evaluate("""() => {
       const s = window.__dhk.state;
@@ -583,6 +639,208 @@ with sync_playwright() as p:
     sk3 = ob_state(page)
     check('replay: top-bar 건너뛰기 exits mid-round cleanly (no trap, state untouched)',
           sk3['open'] is False and sk3['done'] == '1' and sk3['spots'] == 10 and sk3['xp'] == 0 and sk3['active'] is False, sk3)
+
+    # =====================================================================
+    # PART A-back — '← 이전' 버튼(모든 단계) + Android 하드웨어/제스처 Back (popstate)
+    # =====================================================================
+    base_url_before = page.url
+    page.evaluate("() => { window.__obDocMark = 'same-doc'; }")
+    page.locator('.topbar [data-action="ob-open"]').click()
+    wait_step(page, 'splash', timeout=3000)
+    page.wait_for_timeout(150)
+    splash_back = page.evaluate("() => document.querySelectorAll('#obOverlay [data-action=\"ob-back\"]').length")
+    check('Splash (Screen 1): no ← 이전 button', splash_back == 0, splash_back)
+    page.locator('.ob-splash-skip').click()
+    wait_step(page, 'r1-camera', timeout=1500)
+    page.wait_for_timeout(200)
+
+    # --- ① Round 1 camera: top bar 390/360 + ← 이전 → paused Splash ---
+    ob_check_top_bar(page, 'r1-camera')
+    shot_back = os.path.join(SHOTS, 'one-cut-ob-back-btn.png')
+    page.screenshot(path=shot_back)
+    res['shots']['back_btn'] = shot_back
+    page.locator('#obOverlay .ob-back').click()
+    wait_step(page, 'splash', timeout=2000)
+    page.wait_for_timeout(120)
+    sb = ob_now(page)
+    sb_paused = page.evaluate("() => !!document.querySelector('#obOverlay .ob-splash.is-paused') && document.querySelectorAll('#obOverlay .ob-back').length === 0")
+    check('← 이전 at Round 1 camera → Splash with auto-timer paused (splashTimer null, is-paused, no ← 이전)',
+          sb['step'] == 'splash' and sb['domStep'] == 'splash' and sb['splashTimer'] is None and sb_paused, sb)
+    page.wait_for_timeout(2500)
+    still = ob_now(page)
+    check('paused Splash does NOT auto-jump forward after 2.5s (stays on splash until tap)', still['step'] == 'splash', still)
+    page.locator('.ob-splash').click(position={'x': 30, 'y': 320})
+    wait_step(page, 'r1-camera', timeout=1500)
+    page.wait_for_timeout(200)
+    check('tap on paused Splash → Round 1 camera again', ob_now(page)['step'] == 'r1-camera', ob_now(page))
+
+    # --- ② Round 1 composer: top bar + ← 이전 → camera (다시 찍기 kept) ---
+    page.locator('.ob-sample[data-key="mist"]').click()
+    wait_step(page, 'r1-compose', timeout=3000)
+    page.wait_for_timeout(200)
+    comp_back = page.evaluate("() => ({back: (document.querySelector('#obOverlay .ob-back')||{}).textContent, retake: (document.querySelector('#obOverlay .ob-textbtn')||{}).textContent})")
+    check('Round 1 composer: ← 이전 in top bar + 다시 찍기 kept', comp_back['back'] is not None and comp_back['back'].strip() == '← 이전' and comp_back['retake'] == '다시 찍기', comp_back)
+    ob_check_top_bar(page, 'r1-compose')
+    page.locator('#obOverlay .ob-back').click()
+    wait_step(page, 'r1-camera', timeout=2000)
+    page.wait_for_timeout(150)
+    check('← 이전 at Round 1 composer → Round 1 camera', ob_now(page)['step'] == 'r1-camera', ob_now(page))
+    page.locator('#obOverlay .ob-back').click()
+    wait_step(page, 'splash', timeout=2000)
+    page.wait_for_timeout(120)
+    n_s = ob_now(page)
+    check('← 이전 at Round 1 camera again → paused Splash', n_s['step'] == 'splash' and n_s['splashTimer'] is None, n_s)
+    page.locator('.ob-splash').click(position={'x': 30, 'y': 320})
+    wait_step(page, 'r1-camera', timeout=1500)
+    page.wait_for_timeout(150)
+
+    # --- ③ Round 1 done: top bar + ← 이전 체인 (done1 → composer1 → camera → splash) ---
+    page.locator('.ob-sample[data-key="park"]').click()
+    wait_step(page, 'r1-compose', timeout=3000)
+    page.locator('#obTitle').fill('뒤로가기 발견')
+    page.locator('#obMemo').fill('뒤로가기 메모')
+    page.locator('[data-action="ob-submit"]').click()
+    wait_step(page, 'r1-done', timeout=3000)
+    page.wait_for_timeout(500)
+    ob_check_top_bar(page, 'r1-done')
+    page.locator('#obOverlay .ob-back').click()
+    wait_step(page, 'r1-compose', timeout=2000)
+    page.wait_for_timeout(200)
+    kept1 = page.evaluate("() => ({title: (document.getElementById('obTitle')||{}).value, memo: (document.getElementById('obMemo')||{}).value})")
+    check('← 이전 at Round 1 celebration → Round 1 composer with typed title/memo kept',
+          kept1['title'] == '뒤로가기 발견' and kept1['memo'] == '뒤로가기 메모' and ob_now(page)['step'] == 'r1-compose', kept1)
+    page.locator('[data-action="ob-submit"]').click()
+    wait_step(page, 'r1-done', timeout=3000)
+    page.wait_for_timeout(400)
+    page.locator('[data-action="ob-to-prophet"]').click()
+    wait_step(page, 'r2-picker', timeout=3000)
+    page.wait_for_timeout(200)
+    ob_check_top_bar(page, 'r2-picker')
+    page.locator('#obOverlay .ob-back').click()
+    wait_step(page, 'r1-done', timeout=2000)
+    page.wait_for_timeout(450)
+    restored = page.evaluate("""() => ({text: document.querySelector('#obOverlay [data-ob-step="r1-done"]').innerText.replace(/\\n/g, ' | '), step: window.__dhk.ob.step})""")
+    rgbg = ob_bg_check(page) or {}
+    check('← 이전 at Round 2 picker → Round 1 celebration with round-1 photo & preview restored',
+          restored['step'] == 'r1-done' and '뒤로가기 발견' in restored['text'] and '뒤로가기 메모' in restored['text'] and
+          (rgbg.get('img') or {}).get('tail', '').endswith(SAMPLE_FILES['park']), {'restored': restored, 'bg': rgbg})
+    page.locator('#obOverlay .ob-back').click()
+    wait_step(page, 'r1-compose', timeout=2000)
+    page.wait_for_timeout(200)
+    r1c_val = page.evaluate("() => (document.getElementById('obTitle')||{}).value")
+    check('← 이전 at Round 1 celebration → Round 1 composer (round-1 typed title kept)',
+          ob_now(page)['step'] == 'r1-compose' and r1c_val == '뒤로가기 발견', r1c_val)
+    page.locator('#obOverlay .ob-back').click()
+    wait_step(page, 'r1-camera', timeout=2000)
+    page.wait_for_timeout(150)
+    check('← 이전 at Round 1 composer → Round 1 camera', ob_now(page)['step'] == 'r1-camera', ob_now(page))
+    page.locator('#obOverlay .ob-back').click()
+    wait_step(page, 'splash', timeout=2000)
+    page.wait_for_timeout(120)
+    n_s2 = ob_now(page)
+    check('← 이전 at Round 1 camera → paused Splash', n_s2['step'] == 'splash' and n_s2['splashTimer'] is None, n_s2)
+    page.locator('.ob-splash').click(position={'x': 30, 'y': 320})
+    wait_step(page, 'r1-camera', timeout=1500)
+    page.wait_for_timeout(150)
+
+    # --- ④ Round 2 composer/done top bar + full ← 이전 chain (done2 → composer2 → picker2 → done1 → composer1 → camera → splash) ---
+    page.locator('.ob-sample[data-key="park"]').click()
+    wait_step(page, 'r1-compose', timeout=3000)
+    page.locator('#obTitle').fill('R1 제목')
+    page.locator('[data-action="ob-submit"]').click()
+    wait_step(page, 'r1-done', timeout=3000)
+    page.wait_for_timeout(300)
+    page.locator('[data-action="ob-to-prophet"]').click()
+    wait_step(page, 'r2-picker', timeout=3000)
+    page.wait_for_timeout(150)
+    page.locator('.ob-sample[data-key="bridge"]').click()
+    wait_step(page, 'r2-compose', timeout=3000)
+    page.wait_for_timeout(200)
+    repick = page.evaluate("() => ({back: (document.querySelector('#obOverlay .ob-back')||{}).textContent, repick: (document.querySelector('#obOverlay .ob-textbtn')||{}).textContent})")
+    check('Round 2 composer: ← 이전 in top bar + 다시 고르기 kept', repick['back'] is not None and repick['back'].strip() == '← 이전' and repick['repick'] == '다시 고르기', repick)
+    ob_check_top_bar(page, 'r2-compose')
+    page.locator('#obTitle').fill('R2 제목')
+    page.locator('#obMemo').fill('R2 메모')
+    page.locator('[data-action="ob-submit"]').click()
+    wait_step(page, 'r2-done', timeout=3000)
+    page.wait_for_timeout(500)
+    ob_check_top_bar(page, 'r2-done')
+    expect_chain = [
+        ('r2-compose', '← 이전 at Round 2 celebration → Round 2 composer (typed R2 title/memo kept)'),
+        ('r2-picker', '← 이전 at Round 2 composer → Round 2 picker'),
+        ('r1-done', '← 이전 at Round 2 picker → Round 1 celebration (round-1 preview R1 제목 restored)'),
+        ('r1-compose', '← 이전 at Round 1 celebration → Round 1 composer (R1 제목 kept)'),
+        ('r1-camera', '← 이전 at Round 1 composer → Round 1 camera'),
+        ('splash', '← 이전 at Round 1 camera → paused Splash (auto-timer paused)'),
+    ]
+    for exp_step, desc in expect_chain:
+        page.locator('#obOverlay .ob-back').click()
+        wait_step(page, exp_step, timeout=2500)
+        page.wait_for_timeout(260)
+        n = ob_now(page)
+        extra = {}
+        ok = (n['step'] == exp_step and n['domStep'] == exp_step and n['url'] == base_url_before and n['mark'] == 'same-doc' and n['hidden'] is False and n['active'] is True)
+        if exp_step == 'r2-compose':
+            extra = page.evaluate("() => ({title: (document.getElementById('obTitle')||{}).value, memo: (document.getElementById('obMemo')||{}).value})")
+            ok = ok and extra['title'] == 'R2 제목' and extra['memo'] == 'R2 메모'
+        elif exp_step == 'r1-done':
+            extra = page.evaluate("() => document.querySelector('#obOverlay [data-ob-step=\"r1-done\"]').innerText")
+            ok = ok and 'R1 제목' in extra and 'R2 제목' not in extra
+        elif exp_step == 'r1-compose':
+            extra = page.evaluate("() => ({title: (document.getElementById('obTitle')||{}).value})")
+            ok = ok and extra['title'] == 'R1 제목'
+        elif exp_step == 'splash':
+            ok = ok and n['splashTimer'] is None
+        check(desc, ok, {'now': n, 'extra': extra})
+
+    # --- ⑤ Android hardware / gesture Back (popstate): page.go_back() steps back without leaving one-cut ---
+    page.locator('.ob-splash').click(position={'x': 30, 'y': 320})
+    wait_step(page, 'r1-camera', timeout=1500)
+    page.wait_for_timeout(150)
+    page.locator('.ob-sample[data-key="park"]').click()
+    wait_step(page, 'r1-compose', timeout=3000)
+    page.locator('[data-action="ob-submit"]').click()
+    wait_step(page, 'r1-done', timeout=3000)
+    page.wait_for_timeout(200)
+    page.locator('[data-action="ob-to-prophet"]').click()
+    wait_step(page, 'r2-picker', timeout=3000)
+    page.wait_for_timeout(150)
+    page.locator('.ob-sample[data-key="alley"]').click()
+    wait_step(page, 'r2-compose', timeout=3000)
+    page.locator('[data-action="ob-submit"]').click()
+    wait_step(page, 'r2-done', timeout=3000)
+    page.wait_for_timeout(350)
+    cur = ob_now(page)
+    check('hardware Back setup: back at Round 2 celebration on the same document', cur['step'] == 'r2-done' and cur['mark'] == 'same-doc' and cur['url'] == base_url_before, cur)
+    back_seq = ['r2-compose', 'r2-picker', 'r1-done', 'r1-compose', 'r1-camera', 'splash']
+    for i, exp_step in enumerate(back_seq):
+        page.go_back()
+        page.wait_for_timeout(280)
+        n = ob_now(page)
+        ok = (n['step'] == exp_step and n['domStep'] == exp_step and n['url'] == base_url_before and
+              n['mark'] == 'same-doc' and n['hidden'] is False and n['active'] is True)
+        check('hardware Back %d/6: %s → %s (stays on one-cut, same document, overlay open)' % (i + 1, 'r2-done' if i == 0 else back_seq[i - 1], exp_step), ok, n)
+    page.wait_for_timeout(2500)
+    nsp = ob_now(page)
+    check('hardware Back to Splash: auto-timer paused (stays on splash after 2.5s)', nsp['step'] == 'splash' and nsp['splashTimer'] is None, nsp)
+    page.go_back()
+    page.wait_for_timeout(450)
+    nc = ob_now(page)
+    nc_state = ob_state(page)
+    check('hardware Back on Splash → onboarding closes cleanly to the map (stays on one-cut, no redirect loop, state untouched)',
+          nc['hidden'] is True and nc['active'] is False and nc['step'] == 'idle' and nc['domStep'] is None and
+          nc['url'] == base_url_before and nc['mark'] == 'same-doc' and nc_state['done'] == '1' and nc_state['spots'] == 10 and nc_state['xp'] == 0,
+          {'now': nc, 'state': nc_state})
+    page.locator('.topbar [data-action="ob-open"]').click()
+    wait_step(page, 'splash', timeout=3000)
+    page.wait_for_timeout(150)
+    re_open = ob_now(page)
+    page.go_back()
+    page.wait_for_timeout(450)
+    re_closed = ob_now(page)
+    check('re-open after hardware Back: sentinel history re-armed (Back on Splash closes again, URL unchanged)',
+          re_open['step'] == 'splash' and re_open['active'] is True and re_closed['hidden'] is True and re_closed['active'] is False and
+          re_closed['url'] == base_url_before and re_closed['mark'] == 'same-doc', {'open': re_open, 'closed': re_closed})
     ctx.close()
 
     # =====================================================================
