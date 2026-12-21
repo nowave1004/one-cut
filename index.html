@@ -140,6 +140,8 @@
   .tag { display: inline-flex; align-items: center; font-size: 10.5px; font-weight: 800; padding: 2px 7px; border-radius: 999px; white-space: nowrap; }
   .tag-mine { background: var(--mint); color: var(--teal-deep); }
   .tag-gold { background: var(--amber-soft); color: var(--amber-deep); }
+  .tag-sample { background: #EEF1F7; color: #4A5A78; box-shadow: inset 0 0 0 1px #D6DDE9; }
+  .tag-pending { background: var(--amber-soft); color: var(--amber-deep); box-shadow: inset 0 0 0 1px rgba(217, 130, 43, .4); }
   .sec-title { font-size: 15px; font-weight: 800; color: var(--navy); letter-spacing: -0.01em; display: flex; align-items: center; gap: 6px; }
   .sec-cap { font-size: 11px; font-weight: 600; color: var(--muted); }
   .sec-desc { font-size: 13px; color: var(--muted); line-height: 1.55; margin-top: 6px; }
@@ -236,6 +238,8 @@
   .gps-chip-main { font-size: 13px; line-height: 1.3; font-weight: 800; letter-spacing: -0.01em; white-space: nowrap; }
   .gps-chip-sub { font-size: 10px; line-height: 1.35; font-weight: 600; color: #C3CEDF; white-space: nowrap; font-variant-numeric: tabular-nums; }
   body.gps-chip-on #toastRoot { bottom: calc(134px + env(safe-area-inset-bottom)); }
+  /* 하단 GPS 칩이 떠 있을 때는 지도 아래 안내 문구를 잠시 숨겨 칩과 글자가 겹치지 않게 한다 (2026-12-22) */
+  body.gps-chip-on .map-hint { display: none; }
 
   /* Leaflet zone polygons */
   path.zone-poly { stroke-width: 2; stroke-dasharray: 6 6; stroke-linejoin: round; transition: fill-opacity .7s ease, fill .7s ease, stroke .7s ease, stroke-opacity .7s ease; pointer-events: none; }
@@ -457,6 +461,7 @@
   .cut-photo { height: 96px; position: relative; overflow: hidden; background: var(--soft); }
   .cut-photo .role-stamp { position: absolute; top: 6px; left: 6px; z-index: 2; }
   .cut-lock { position: absolute; top: 6px; right: 6px; background: rgba(31, 42, 68, .8); color: #fff; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 999px; z-index: 2; }
+  .cut-sample { position: absolute; right: 5px; bottom: 5px; background: rgba(255, 255, 255, .92); color: #4A5A78; font-size: 9px; font-weight: 800; padding: 1px 5px; border-radius: 999px; box-shadow: 0 1px 3px rgba(31, 42, 68, .16); z-index: 2; }
   .cut-empty-bg { position: absolute; inset: 0; display: grid; place-items: center; color: var(--faint); font-size: 24px; }
   .cut-body { padding: 8px 9px 10px; min-width: 0; }
   .cut-title { font-size: 12.5px; font-weight: 800; color: var(--navy); line-height: 1.32; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 33px; }
@@ -516,6 +521,11 @@
   .sheet-title { font-size: 22px; font-weight: 800; color: var(--navy); letter-spacing: -0.02em; line-height: 1.28; }
   .sheet-chips { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
   .sheet-meta { font-size: 12.5px; color: var(--muted); font-weight: 600; margin-top: 6px; line-height: 1.45; }
+  .sheet-sample-note { font-size: 11.5px; color: var(--muted); line-height: 1.5; margin: 7px 2px 0; }
+  .spot-facts { margin-top: 10px; background: var(--soft); border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; gap: 5px; }
+  .spot-facts .fact-row { display: flex; gap: 6px; font-size: 11.5px; line-height: 1.5; color: var(--muted); }
+  .spot-facts .fact-row b { color: var(--navy); font-weight: 800; }
+  .spot-facts .fact-ic { flex: none; width: 15px; text-align: center; }
   .sheet-memo { font-size: 15px; color: var(--text); line-height: 1.6; margin-top: 10px; background: var(--soft); border-radius: 14px; padding: 12px 14px; }
   .stat-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
   .stat-box { background: var(--soft); border-radius: 14px; padding: 9px 10px; min-width: 0; }
@@ -1088,7 +1098,7 @@
         <button type="button" class="btn btn-amber" data-action="open-prophecy">🔮 + 예언 깃발</button>
         <button type="button" class="btn btn-primary" data-action="open-pioneer">📷 개척 직찍</button>
       </div>
-      <p class="map-hint">💡 실제 양산 지도예요. 핀을 탭하면 사진과 이야기를 보고, 지도는 손가락으로 끌거나 두 손가락으로 확대할 수 있어요. 잠긴 동네 핀도 <b>구경 OK · 활동만 잠금</b>.</p>
+      <p class="map-hint">💡 실제 양산 지도예요. 핀을 탭하면 사진과 이야기를 보고, 손가락으로 끌거나 확대할 수 있어요. 잠긴 동네 핀도 <b>구경 OK · 활동만 잠금</b>. 기본 핀은 현장 직찍 전 <b>예시 샘플</b>.</p>
     </section>
 
     <section id="tab-quest" class="tab-panel" aria-label="퀘스트"><div id="questBody"></div></section>
@@ -1189,7 +1199,11 @@
     nearby: {
       name: '내 주변', short: '내 주변',
       center: [35.3736, 129.1575], labelAt: [35.3736, 129.1575], poly: [], slots: []
-    }
+    },
+    /* 웅상권 밖(소주동·기장 정관·울주 웅촌) V2 시드 스팟의 표시용 동네 — ZONE_ORDER에 없어서 동네 잠금 대상이 아니고 항상 열림 */
+    soju: { name: '소주동', short: '소주', center: [35.4050, 129.1380], labelAt: [35.4050, 129.1380], poly: [], slots: [] },
+    gijang: { name: '기장 정관', short: '기장', center: [35.3452, 129.1848], labelAt: [35.3452, 129.1848], poly: [], slots: [] },
+    ungchon: { name: '울주 웅촌', short: '웅촌', center: [35.4650, 129.2000], labelAt: [35.4650, 129.2000], poly: [], slots: [] }
   };
   const ZONE_ORDER = ['deokgye', 'pyeongsan', 'seochang'];
 
@@ -1208,41 +1222,84 @@
     { lv: 4, name: '전설', min: 300 }
   ];
 
-  /* 10개 시드 스팟 — 실제 좌표(공원·천·육교·도서관·사거리 등 landmark geocode 기준).
-     ※ '스마트도서관·고양이 쉼터·벽돌 계단·토끼·감나무·포장마차' 같은 이야기 스팟은
-        해당 동네 실제 좌표(위 경도) 위에 배치한 근사 위치다. */
+  /* 10개 시드 스팟 (2026-12-22 V2) — 나루TR 「웅상권의 숨은 풍경 10곳」 PDF(2026.12.21)의 실제 장소로 교체.
+     · 좌표 확인 5곳(w01·w03·w04·w08·w10): PDF에 실린 위·경도를 그대로 사용.
+     · 좌표 확인 예정 5곳(w02·w05·w06·w07·w09): PDF의 지번 주소를 Kakao Map으로 지오코딩한 지번 대표점 (현장 촬영 지점은 미확인).
+     · 모든 시드 스팟은 현장 직찍 전 '예시 샘플'(sample: true)이고, 사진은 분위기용 일러스트다.
+     · zone: 덕계·평산·서창은 동네 잠금 그룹, soju/gijang/ungchon은 웅상권 밖(소주·기장·울주) 스팟으로 항상 열림. */
   const BASE_SPOTS = [
-    { id: 'd1', zone: 'deokgye', role: 'prophet', state: 'waiting', agree: 1, need: 2, waitReady: true, waitUntil: 0,
-      title: '외산공원 야경 벤치', short: '외산공원', author: '밤산책러', likes: 0, photo: 'bench', lat: 35.37302, lng: 129.15934, lab: 'bot',
-      memo: '밤 10시가 넘으면 가로등 불빛이 벤치에 딱 떨어져요. 산책하다 쉬어 가기 좋은 자리.' },
-    { id: 'd2', zone: 'deokgye', role: 'prophet', state: 'open', agree: 2, need: 2, waitReady: true, waitUntil: 0,
-      title: '덕계천 징검다리 새벽 물안개', short: '징검다리', author: '새벽라이더', likes: 0, photo: 'mist', lat: 35.37761, lng: 129.15736, lab: 'top',
-      memo: '해 뜨기 30분 전, 징검다리 위로 물안개가 피어올라요. 새벽 라이더들이 꼭 한 장 남기는 자리.' },
-    { id: 'd3', zone: 'deokgye', role: 'pioneer', state: 'active', likes: 14, levelTag: 'Lv.2 핫스팟',
-      title: '덕계 육교 위 해질녘 노을', short: '육교', original: '산책러_덕계', lord: '산책러_덕계', photo: 'bridge', lat: 35.37443, lng: 129.16401, lab: 'bot',
-      memo: '오후 5시 40분쯤 육교 위에서 보면 서창 쪽 하늘이 통째로 주황빛으로 물들어요.' },
-    { id: 'd4', zone: 'deokgye', role: 'lord', state: 'hall', hall: true, likes: 28, levelTag: '명예의 전당 Lv.3',
-      title: '양산도서관 스마트도서관 앞 야경', short: '도서관', original: '새벽라이더', lord: '새벽라이더', photo: 'library', lat: 35.36940, lng: 129.15280, lab: 'top',
-      memo: '스마트도서관 불빛이 켜지면 작은 유리 부스가 야간 조명처럼 빛나요. 밤 산책 코스로 딱이에요.' },
-    { id: 'p1', zone: 'pyeongsan', role: 'prophet', state: 'open', agree: 2, need: 2, waitReady: true, waitUntil: 0,
-      title: '평산 중앙공원 밤 벚꽃길', short: '벚꽃길', author: '평산달빛', likes: 0, photo: 'blossom', lat: 35.38581, lng: 129.14189, lab: 'bot',
-      memo: '밤에 가로등 아래 벚꽃길을 걸으면 꽃잎이 눈처럼 내려앉아요.' },
-    { id: 'p2', zone: 'pyeongsan', role: 'pioneer', state: 'active', likes: 9,
-      title: '평산천 다리 밑 고양이 쉼터', short: '고양이', original: '고양이집사', lord: '고양이집사', photo: 'cat', lat: 35.37990, lng: 129.14620, lab: 'bot',
-      memo: '다리 밑 바람 안 드는 자리에 고양이들이 모여 있어요. 조용히 멀리서 한 컷.' },
-    { id: 'p3', zone: 'pyeongsan', role: 'lord', state: 'hall', hall: true, likes: 21, levelTag: '명예의 전당 Lv.3',
-      title: '평산 골목 붉은 벽돌 계단', short: '벽돌계단', original: '계단수집가', lord: '계단수집가', photo: 'stairs', lat: 35.38390, lng: 129.14900, lab: 'top',
-      memo: '가파른 붉은 벽돌 계단 끝에서 동네 지붕이 한눈에 내려다보여요.' },
-    { id: 's1', zone: 'seochang', role: 'prophet', state: 'waiting', agree: 1, need: 2, waitReady: true, waitUntil: 0,
-      title: '서창 화단 하얀 토끼 출몰지', short: '토끼', author: '서창토끼', likes: 0, photo: 'rabbit', lat: 35.41860, lng: 129.16820, lab: 'bot',
-      memo: '해 질 무렵 화단 쪽에 하얀 토끼가 자주 나와요. 깜짝 놀라지 말고 살짝 한 컷.' },
-    { id: 's2', zone: 'seochang', role: 'pioneer', state: 'active', likes: 11,
-      title: '서창 옛길 감나무 담벼락', short: '감나무', original: '옛길산책', lord: '옛길산책', photo: 'persimmon', lat: 35.41550, lng: 129.17650, lab: 'top',
-      memo: '가을이면 담벼락 위로 감이 주렁주렁. 옛길 분위기가 그대로 남아 있어요.' },
-    { id: 's3', zone: 'seochang', role: 'lord', state: 'hall', hall: true, likes: 19, levelTag: '명예의 전당 Lv.3',
-      title: '서창 삼거리 새벽 포장마차 불빛', short: '포장마차', original: '야간비행', lord: '야간비행', photo: 'pojang', lat: 35.41180, lng: 129.17360, lab: 'bot',
-      memo: '새벽 2시, 삼거리 포장마차 불빛이 안개에 번져요. 야간 라이더들의 쉼표 같은 자리.' }
+    { id: 'w01', zone: 'soju', role: 'prophet', state: 'waiting', agree: 1, need: 2, waitReady: true, waitUntil: 0,
+      title: '천성산 미타암 전망대', short: '미타암', author: '아침안개', likes: 0, photo: 'temple', lat: 35.4051, lng: 129.1312, lab: 'top',
+      addr: '양산시 주진로 379-61 · 미타암 주차장',
+      memo: '절벽에 붙은 사찰과 산 아래 웅상·울산 시가지가 한눈에 보여요. 맑은 오전, 봄 진달래 때가 좋아요.',
+      caveat: '무료 관람. 주차 후 공식 안내 도보 약 30분 · 가파른 산길·절벽 주의, 일출 전·야간 진입은 보수적으로 판단하세요.',
+      source: '나루TR V2 PDF 좌표 확인 (2026.12.21)',
+      sample: true },
+    { id: 'w02', zone: 'seochang', role: 'lord', state: 'hall', hall: true, likes: 21, levelTag: '명예의 전당 Lv.3',
+      title: '명곡소류지·시명골 출렁다리', short: '출렁다리', original: '물안개수집가', lord: '물안개수집가', photo: 'suspension', lat: 35.400189, lng: 129.175338, lab: 'bot',
+      addr: '양산시 명동 산6-1 · 명곡소류지 주차장',
+      memo: '나무가 에워싼 산속 저수지와 출렁다리. 바람 없는 오전의 수면 반영이 좋고 가을 단풍도 어울려요.',
+      caveat: '7번 국도 교각 아래 주차 기록이 있으나 현재 공사·주차 가능 여부 미확인. 젖은 계단·출렁다리 결빙 주의.',
+      source: '지번 주소 지오코딩 (Kakao Map) · 좌표 확인 예정',
+      sample: true, coordPending: true },
+    { id: 'w03', zone: 'seochang', role: 'prophet', state: 'waiting', agree: 1, need: 2, waitReady: true, waitUntil: 0,
+      title: '당촌교 노을·조선통신사 행렬도 야경', short: '당촌교', author: '노을사냥꾼', likes: 0, photo: 'bridge', lat: 35.428214, lng: 129.182771, lab: 'top',
+      addr: '양산시 용당동 564-13 · 당촌교',
+      memo: '해 지기 전 다리 위 보도에서 붉은 노을과 강물 반영, 해진 뒤 밝은 제방에서 조명 켜진 행렬도 조형물을 담아요.',
+      caveat: '일반 쉼터가 아닌 노을·야간 경관 포인트. 주차·점등 시간 미확인, 농기계 혼용길·하천 통제·2026년 정비 확인이 필요해요.',
+      source: '나루TR V2 PDF 좌표 확인 (2026.12.21)',
+      sample: true },
+    { id: 'w04', zone: 'seochang', role: 'pioneer', state: 'active', likes: 14, levelTag: 'Lv.2 핫스팟',
+      title: '탑골저수지 독길', short: '탑골저수지', original: '물그림자', lord: '물그림자', photo: 'lake', lat: 35.41882, lng: 129.1988, lab: 'bot',
+      addr: '양산시 용당동 133-3 · 탑골저수지 정류장',
+      memo: '대운산 자락의 고요한 수면과 산 그림자가 어우러져요. 이른 오전 반영, 가을 억새가 좋아요.',
+      caveat: '일반 독길만 이용 · 갓길 주차와 수변·제방 통제 구역 진입 금지. 주차장 유료·관리 구역 여부 미확인(물안개는 기상에 따라 다름).',
+      source: '나루TR V2 PDF 좌표 확인 (2026.12.21)',
+      sample: true },
+    { id: 'w05', zone: 'pyeongsan', role: 'prophet', state: 'open', agree: 2, need: 2, waitReady: true, waitUntil: 0,
+      title: '장흥저수지 KTX 조망 후보', short: '장흥저수지', author: '철길따라', likes: 0, photo: 'rail', lat: 35.377304, lng: 129.128598, lab: 'top',
+      addr: '양산시 평산동 1069 · 장흥저수지',
+      memo: '저수지 위로 KTX가 지나가는 풍경을 물·산·열차 한 프레임에 담는 구도 제안. 맑은 낮·늦은 오후에.',
+      caveat: '실제 촬영 자리 미확인 · 자전거길 종점 일대 공공 통행로에서만 검증, 주차·개방 구간 미확인. 철도·제방 제한구역 진입 금지(무지개폭포 유료 구역 제외).',
+      source: '지번 주소 지오코딩 (Kakao Map) · 좌표 확인 예정',
+      sample: true, coordPending: true },
+    { id: 'w06', zone: 'pyeongsan', role: 'pioneer', state: 'active', likes: 9,
+      title: '등잔산 전망대', short: '등잔산', original: '능선따라', lord: '능선따라', photo: 'view', lat: 35.381935, lng: 129.135186, lab: 'bot',
+      addr: '양산시 평산동 산46 · 유앤아이아파트 정문 맞은편 등산로',
+      memo: '평산 시가지 전체와 아파트, 산 능선이 겹쳐 보이는 조망. 맑은 오전이나 해지기 전에.',
+      caveat: '후기 기준 성인 약 1시간 · 해지기 전 하산, 주차·임산 통제 미확인. 아파트 사유 주차장 사용 금지.',
+      source: '지번 주소 지오코딩 (Kakao Map) · 좌표 확인 예정',
+      sample: true, coordPending: true },
+    { id: 'w07', zone: 'soju', role: 'lord', state: 'hall', hall: true, likes: 19, levelTag: '명예의 전당 Lv.3',
+      title: '백동저수지 (조건부)', short: '백동저수지', original: '새벽수면', lord: '새벽수면', photo: 'mist', lat: 35.404648, lng: 129.143261, lab: 'top',
+      addr: '양산시 소주동 산186-1 · 백동저수지',
+      memo: '천성산 능선과 호수를 담은 풍경. 수면 반영과 숲 색감이 좋아 조용한 오전·가을에 어울려요.',
+      caveat: '조건부 후보 — 촬영점이 사유 카페일 수 있어 무료 공공 조망점 미확인. 2026년 3월 준설 막바지 보도, 현 개방·주차 미확인. 공공 통행로 확인 전 방문 보류.',
+      source: '지번 주소 지오코딩 (Kakao Map) · 좌표 확인 예정',
+      sample: true, coordPending: true },
+    { id: 'w08', zone: 'gijang', role: 'pioneer', state: 'active', likes: 11,
+      title: '병산저수지 벚·물·곰 테마길', short: '병산저수지', original: '벚꽃길', lord: '벚꽃길', photo: 'blossom', lat: 35.345219, lng: 129.18476, lab: 'bot',
+      addr: '부산 기장군 정관읍 병산리 589-3 · 화장실(병산로 116)',
+      memo: '대칭 수면과 봄 벚꽃길. 바람 없는 오전의 반영이 좋고 3~4월 개화기에 특히 예뻐요.',
+      caveat: '공개 데크길 · 봄 주말 혼잡, 데크 결빙·물가 주의. 주차장 요금·운영 미확인, 덕계 출발 차량 15분 안팎 여부 미확인.',
+      source: '나루TR V2 PDF 좌표 확인 (2026.12.21)',
+      sample: true },
+    { id: 'w09', zone: 'ungchon', role: 'lord', state: 'hall', hall: true, likes: 16, levelTag: '명예의 전당 Lv.3',
+      title: '은현리 적석총과 콩보못 전경', short: '은현리', original: '솔바람', lord: '솔바람', photo: 'mound', lat: 35.462993, lng: 129.162835, lab: 'top',
+      addr: '울산 울주군 웅촌면 은현리 산207-5',
+      memo: '소나무 사이 돌무덤 유적과 논·농업용 저수지가 어우러진 전원 풍경. 모내기·가을 수확 전 낮이 좋아요.',
+      caveat: '유적·마을 길만 이용 · 농로와 논 진입·유적 위 출입 금지. 지정 주차장·출입 미확인, 서창 출발 실제 시간 미확인.',
+      source: '지번 주소 지오코딩 (Kakao Map) · 좌표 확인 예정',
+      sample: true, coordPending: true },
+    { id: 'w10', zone: 'ungchon', role: 'prophet', state: 'open', agree: 2, need: 2, waitReady: true, waitUntil: 0,
+      title: '회야댐 생태습지 전망대 (여름 한정)', short: '회야댐', author: '연꽃구경', likes: 0, photo: 'lotus', lat: 35.468391, lng: 129.24527, lab: 'bot',
+      addr: '울산 울주군 웅촌면 통천리 산109-1 · 통천초소',
+      memo: '연꽃 군락·갈대와 노방산 능선이 만드는 풍경. 7~8월 승인된 오전 탐방 때만 열려요.',
+      caveat: '12월 비개방 시즌 · 2027 일정·요금 미확인, 기존 무료 사전예약 탐방(약 3시간 도보 안내). 통천초소 무단 출입 금지, 주차는 예약 안내에 따라요.',
+      source: '나루TR V2 PDF 좌표 확인 (2026.12.21)',
+      sample: true }
   ];
+
 
   const SAMPLES = [
     { key: 'mist', label: '새벽 물안개 컷' },
@@ -1252,9 +1309,12 @@
 
   const K = {
     starter: 'dhk2:starter', unlocked: 'dhk2:unlocked', xp: 'dhk2:xp', booster: 'dhk2:booster',
-    badges: 'dhk2:badges', spots: 'dhk2:spots', invited: 'dhk2:invited', lv2: 'dhk2:lv2',
+    badges: 'dhk2:badges', spots: 'dhk2:spots', spotsVer: 'dhk2:spotsVer', invited: 'dhk2:invited', lv2: 'dhk2:lv2',
     obDone: 'dhk2:obDone'
   };
+  /* V2 시드 교체(2026-12-22): 이전 가상 시드(d1~s3, p1~p3, s1~s3)의 저장값은 버리고 사용자가 만든 스팟만 이어 살린다 */
+  const SPOTS_SEED_VER = 'v2-20261222';
+  const LEGACY_SEED_IDS = ['d1', 'd2', 'd3', 'd4', 'p1', 'p2', 'p3', 's1', 's2', 's3'];
 
   /* ================= state ================= */
   let S = null;
@@ -1305,6 +1365,16 @@
       if (bd && typeof bd === 'object') Object.assign(d.badges, bd);
       let saved = null;
       try { saved = JSON.parse(localStorage.getItem(K.spots) || 'null'); } catch (e) { saved = null; }
+      if (localStorage.getItem(K.spotsVer) !== SPOTS_SEED_VER) {
+        /* 이전 버전 저장값: 가상 시드 항목은 걸러 내고 사용자가 직접 만든 스팟(u...)만 유지 */
+        if (saved && typeof saved === 'object') {
+          const keep = {};
+          for (const id of Object.keys(saved)) {
+            if (LEGACY_SEED_IDS.indexOf(id) === -1) keep[id] = saved[id];
+          }
+          saved = keep;
+        }
+      }
       if (saved && typeof saved === 'object') {
         const list = [];
         for (const b of BASE_SPOTS) {
@@ -1333,6 +1403,7 @@
       const o = {};
       for (const sp of S.spots) o[sp.id] = sp;
       localStorage.setItem(K.spots, JSON.stringify(o));
+      localStorage.setItem(K.spotsVer, SPOTS_SEED_VER);
       localStorage.setItem(K.lv2, S.lv2Done ? '1' : '0');
       localStorage.setItem(K.invited, S.invited ? '1' : '0');
     } catch (e) { toast('저장 공간이 부족해 저장하지 못했어요'); }
@@ -1344,8 +1415,13 @@
 
   /* ================= gameplay helpers ================= */
   function findSpot(id) { return S.spots.find((s) => s.id === id) || null; }
-  /* 실제 GPS로 꽂은 스팟은 데모 동네 잠금과 무관하게 항상 열린 내 스팟으로 취급 */
-  function spotLocked(sp) { return !sp || (!sp.gps && S.unlocked.indexOf(sp.zone) === -1); }
+  /* 실제 GPS로 꽂은 스팟과 웅상권 밖(소주·기장·울주/내 주변) 스팟은 데모 동네 잠금과 무관하게 항상 열린 스팟으로 취급 */
+  function spotLocked(sp) {
+    if (!sp) return true;
+    if (sp.gps) return false;
+    if (ZONE_ORDER.indexOf(sp.zone) === -1) return false;
+    return S.unlocked.indexOf(sp.zone) === -1;
+  }
   function gpsZoneFor(lat, lng) { return zoneAtLatLng({ lat: lat, lng: lng }) || 'nearby'; }
   function levelFor(xp) {
     let cur = LEVELS[0];
@@ -1547,6 +1623,95 @@
       '<g fill="#101923"><rect x="124" y="198" width="28" height="6" rx="3"/><rect x="278" y="198" width="28" height="6" rx="3"/><rect x="168" y="198" width="22" height="5" rx="2.5"/><rect x="240" y="198" width="22" height="5" rx="2.5"/></g>' +
       '<line x1="62" y1="198" x2="62" y2="60" stroke="#101923" stroke-width="5"/><circle cx="62" cy="56" r="20" fill="#FFD98A" opacity=".16"/><circle cx="62" cy="56" r="7" fill="#FFD98A"/>' +
       '</svg>',
+    /* ---- V2 실제 스팟용 일러스트 장면 (2026-12-22) ---- */
+    temple: '<svg class="photo-svg" viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
+      '<defs><linearGradient id="sc-temple" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F4D9B0"/><stop offset=".55" stop-color="#E9C08F"/><stop offset="1" stop-color="#C9B49C"/></linearGradient></defs>' +
+      '<rect width="400" height="220" fill="url(#sc-temple)"/>' +
+      '<circle cx="292" cy="58" r="30" fill="#FFF2D2" opacity=".85"/><circle cx="292" cy="58" r="52" fill="#FFF2D2" opacity=".16"/>' +
+      '<path d="M0 132 Q70 116 140 128 T280 122 T400 130 V220 H0Z" fill="#9AA7BC" opacity=".7"/>' +
+      '<path d="M0 152 Q90 138 180 148 T360 144 T400 150 V220 H0Z" fill="#7C8AA3" opacity=".75"/>' +
+      '<g fill="#E4D8C8" opacity=".85"><rect x="40" y="168" width="16" height="26"/><rect x="66" y="158" width="12" height="36"/><rect x="88" y="172" width="20" height="22"/><rect x="240" y="164" width="14" height="30"/><rect x="262" y="174" width="18" height="20"/><rect x="318" y="160" width="12" height="34"/><rect x="340" y="170" width="22" height="24"/></g>' +
+      '<path d="M0 220 L0 168 Q40 128 118 92 L128 58 L236 58 L246 92 Q326 128 400 172 L400 220Z" fill="#4A4658"/>' +
+      '<path d="M70 96 Q130 50 200 44 Q270 50 330 96 L310 104 Q256 68 200 64 Q144 68 90 104Z" fill="#2F2B3E"/>' +
+      '<rect x="164" y="74" width="72" height="44" fill="#6B4F52"/><path d="M156 76 Q200 56 244 76 L232 84 Q200 70 168 84Z" fill="#2F2B3E"/>' +
+      '<rect x="192" y="92" width="16" height="26" fill="#2A2638"/><rect x="126" y="198" width="148" height="10" rx="3" fill="#3A3648"/>' +
+      '<g stroke="#2F3B2F" stroke-width="4" stroke-linecap="round" fill="none"><path d="M28 220 Q40 190 30 164"/><path d="M48 220 Q60 196 52 176"/></g>' +
+      '<g fill="#34503E"><ellipse cx="30" cy="164" rx="24" ry="10"/><ellipse cx="56" cy="182" rx="18" ry="8"/></g>' +
+      '</svg>',
+    suspension: '<svg class="photo-svg" viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
+      '<defs><linearGradient id="sc-susp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#B7D4C8"/><stop offset=".6" stop-color="#DDECE4"/><stop offset="1" stop-color="#7FA8A4"/></linearGradient></defs>' +
+      '<rect width="400" height="220" fill="url(#sc-susp)"/>' +
+      '<circle cx="86" cy="46" r="24" fill="#FFF6DC" opacity=".65"/>' +
+      '<g fill="#2F5B4A"><ellipse cx="40" cy="138" rx="50" ry="72"/><ellipse cx="106" cy="130" rx="44" ry="66"/><ellipse cx="330" cy="132" rx="54" ry="74"/><ellipse cx="376" cy="140" rx="40" ry="66"/></g>' +
+      '<g fill="#3E7059" opacity=".85"><ellipse cx="70" cy="96" rx="28" ry="36"/><ellipse cx="352" cy="92" rx="30" ry="38"/></g>' +
+      '<path d="M0 168 H400 V220 H0Z" fill="#5E8E97"/>' +
+      '<path d="M0 178 Q100 170 200 178 T400 174" stroke="#BFD8D6" stroke-width="4" fill="none" opacity=".7"/>' +
+      '<path d="M60 150 Q130 122 200 150 T340 150" stroke="#233A3A" stroke-width="3" fill="none"/>' +
+      '<path d="M60 150 Q130 196 340 150" stroke="#233A3A" stroke-width="2.4" fill="none" opacity=".8"/>' +
+      '<rect x="128" y="146" width="144" height="6" rx="3" fill="#2B4A48"/>' +
+      '<g stroke="#233A3A" stroke-width="3"><line x1="60" y1="150" x2="60" y2="200"/><line x1="340" y1="150" x2="340" y2="200"/></g>' +
+      '<path d="M160 170 Q176 164 190 172" stroke="#DCEBE6" stroke-width="3" fill="none" opacity=".7"/>' +
+      '</svg>',
+    lake: '<svg class="photo-svg" viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
+      '<defs><linearGradient id="sc-lake" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#CFE0EC"/><stop offset=".5" stop-color="#EEF4F6"/><stop offset="1" stop-color="#9FBBCB"/></linearGradient></defs>' +
+      '<rect width="400" height="220" fill="url(#sc-lake)"/>' +
+      '<circle cx="310" cy="44" r="18" fill="#FFF7E0" opacity=".8"/>' +
+      '<path d="M0 118 L70 74 L128 104 L196 56 L268 102 L330 78 L400 116 V140 H0Z" fill="#7E90A8" opacity=".78"/>' +
+      '<path d="M0 126 L70 74 L128 104 L196 56 L268 102 L330 78 L400 116" stroke="#5E6F88" stroke-width="3" fill="none" opacity=".6"/>' +
+      '<rect y="126" width="400" height="94" fill="#9AB6C7"/>' +
+      '<g opacity=".35" fill="#E9F2F5"><path d="M0 140 L70 110 L128 132 L196 100 L268 130 L330 114 L400 138 V150 H0Z"/></g>' +
+      '<g stroke="#DCEAF0" stroke-width="2" opacity=".65"><line x1="30" y1="164" x2="120" y2="164"/><line x1="170" y1="176" x2="290" y2="176"/><line x1="70" y1="192" x2="160" y2="192"/><line x1="250" y1="200" x2="350" y2="200"/></g>' +
+      '<g stroke="#6B7B5C" stroke-width="3" stroke-linecap="round" fill="none"><path d="M24 220 Q30 186 20 162"/><path d="M40 220 Q46 192 36 174"/><path d="M366 220 Q360 188 372 166"/><path d="M384 220 Q378 194 388 178"/></g>' +
+      '<g fill="#8A7A56"><ellipse cx="24" cy="162" rx="4" ry="10"/><ellipse cx="366" cy="166" rx="4" ry="10"/></g>' +
+      '</svg>',
+    rail: '<svg class="photo-svg" viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
+      '<defs><linearGradient id="sc-rail" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#DCE8F0"/><stop offset=".55" stop-color="#F0F4F4"/><stop offset="1" stop-color="#9DB8B6"/></linearGradient></defs>' +
+      '<rect width="400" height="220" fill="url(#sc-rail)"/>' +
+      '<path d="M0 112 L60 78 L130 100 L210 66 L290 98 L350 82 L400 106 V132 H0Z" fill="#7C8CA2" opacity=".8"/>' +
+      '<rect y="130" width="400" height="90" fill="#8FAEBB"/>' +
+      '<g opacity=".35" fill="#E4EFF3"><path d="M0 142 L60 116 L130 134 L210 108 L290 132 L350 120 L400 138 V150 H0Z"/></g>' +
+      '<rect x="0" y="106" width="400" height="9" fill="#D8D2C6"/><rect x="0" y="115" width="400" height="5" fill="#A9A395"/>' +
+      '<g fill="#B7B0A2"><rect x="40" y="120" width="10" height="46"/><rect x="120" y="120" width="10" height="46"/><rect x="200" y="120" width="10" height="52"/><rect x="280" y="120" width="10" height="46"/><rect x="350" y="120" width="10" height="46"/></g>' +
+      '<g transform="rotate(-3 180 92)"><rect x="60" y="80" width="250" height="18" rx="6" fill="#F7FAFB"/><rect x="60" y="91" width="250" height="5" fill="#2C5C8A"/><rect x="88" y="84" width="20" height="7" rx="2" fill="#9DB9CE"/><rect x="122" y="84" width="20" height="7" rx="2" fill="#9DB9CE"/><rect x="156" y="84" width="20" height="7" rx="2" fill="#9DB9CE"/><rect x="190" y="84" width="20" height="7" rx="2" fill="#9DB9CE"/><rect x="224" y="84" width="20" height="7" rx="2" fill="#9DB9CE"/><rect x="258" y="84" width="20" height="7" rx="2" fill="#9DB9CE"/></g>' +
+      '<g stroke="#4E7A6B" stroke-width="3" stroke-linecap="round" fill="none"><path d="M30 220 Q36 190 28 170"/><path d="M372 220 Q366 192 376 172"/></g>' +
+      '</svg>',
+    view: '<svg class="photo-svg" viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
+      '<defs><linearGradient id="sc-view" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FCE7C4"/><stop offset=".55" stop-color="#F4C48B"/><stop offset="1" stop-color="#C9A57C"/></linearGradient></defs>' +
+      '<rect width="400" height="220" fill="url(#sc-view)"/>' +
+      '<circle cx="112" cy="52" r="24" fill="#FFF4D8" opacity=".85"/>' +
+      '<path d="M0 126 Q70 110 140 122 T280 116 T400 124 V220 H0Z" fill="#8E9AB0" opacity=".7"/>' +
+      '<g fill="#6F7F99" opacity=".9"><rect x="36" y="140" width="20" height="34"/><rect x="62" y="128" width="16" height="46"/><rect x="84" y="146" width="26" height="28"/><rect x="150" y="134" width="16" height="40"/><rect x="172" y="146" width="22" height="28"/><rect x="214" y="126" width="16" height="48"/><rect x="238" y="140" width="26" height="34"/><rect x="300" y="132" width="16" height="42"/><rect x="324" y="146" width="24" height="28"/><rect x="356" y="136" width="16" height="38"/></g>' +
+      '<g fill="#F7E6B8" opacity=".75"><rect x="66" y="134" width="4" height="4"/><rect x="92" y="152" width="4" height="4"/><rect x="218" y="132" width="4" height="4"/><rect x="246" y="148" width="4" height="4"/><rect x="364" y="142" width="4" height="4"/></g>' +
+      '<circle cx="52" cy="156" r="14" fill="#3E5A4C"/><circle cx="290" cy="158" r="16" fill="#3E5A4C"/><circle cx="150" cy="160" r="12" fill="#3E5A4C"/>' +
+      '<rect y="180" width="400" height="40" fill="#5B4A3C"/>' +
+      '<rect x="20" y="176" width="360" height="6" rx="3" fill="#3B2F26"/>' +
+      '<g stroke="#3B2F26" stroke-width="4"><line x1="40" y1="178" x2="40" y2="206"/><line x1="200" y1="178" x2="200" y2="206"/><line x1="360" y1="178" x2="360" y2="206"/></g>' +
+      '<rect x="168" y="186" width="64" height="10" rx="5" fill="#2E2620"/>' +
+      '</svg>',
+    mound: '<svg class="photo-svg" viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
+      '<defs><linearGradient id="sc-mound" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E9E4CF"/><stop offset=".6" stop-color="#D7E2C6"/><stop offset="1" stop-color="#AFC7A6"/></linearGradient></defs>' +
+      '<rect width="400" height="220" fill="url(#sc-mound)"/>' +
+      '<path d="M0 110 Q90 84 180 102 T400 96 V220 H0Z" fill="#C2D3B4"/>' +
+      '<g stroke="#4A3A2A" stroke-width="6" stroke-linecap="round"><line x1="46" y1="170" x2="46" y2="78"/><line x1="342" y1="172" x2="342" y2="74"/><line x1="386" y1="176" x2="386" y2="96"/></g>' +
+      '<g fill="#2F5340"><ellipse cx="46" cy="62" rx="34" ry="22"/><ellipse cx="20" cy="84" rx="22" ry="16"/><ellipse cx="72" cy="86" rx="22" ry="15"/><ellipse cx="342" cy="58" rx="36" ry="22"/><ellipse cx="314" cy="82" rx="22" ry="15"/><ellipse cx="370" cy="84" rx="22" ry="15"/><ellipse cx="386" cy="84" rx="20" ry="14"/></g>' +
+      '<ellipse cx="200" cy="150" rx="58" ry="26" fill="#8F8168"/>' +
+      '<g fill="#B3A88E"><ellipse cx="176" cy="140" rx="16" ry="10"/><ellipse cx="204" cy="132" rx="18" ry="11"/><ellipse cx="230" cy="144" rx="15" ry="9"/><ellipse cx="190" cy="154" rx="17" ry="10"/><ellipse cx="220" cy="156" rx="16" ry="9"/></g>' +
+      '<ellipse cx="200" cy="160" rx="52" ry="12" fill="#6E624E" opacity=".55"/>' +
+      '<path d="M0 190 Q90 176 180 188 T400 182 V220 H0Z" fill="#7FA6B0"/>' +
+      '<g stroke="#7A8A5A" stroke-width="3" stroke-linecap="round" fill="none"><path d="M110 220 Q116 196 108 178"/><path d="M288 220 Q282 196 292 180"/></g>' +
+      '</svg>',
+    lotus: '<svg class="photo-svg" viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
+      '<defs><linearGradient id="sc-lotus" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F3E7DA"/><stop offset=".55" stop-color="#E5ECDD"/><stop offset="1" stop-color="#9DBBA8"/></linearGradient></defs>' +
+      '<rect width="400" height="220" fill="url(#sc-lotus)"/>' +
+      '<circle cx="310" cy="46" r="20" fill="#FFF5DC" opacity=".8"/>' +
+      '<path d="M0 118 L80 88 L150 106 L230 74 L310 102 L360 90 L400 108 V128 H0Z" fill="#7E8F7C"/>' +
+      '<rect y="122" width="400" height="98" fill="#8EAE9E"/>' +
+      '<g fill="#4F7B5E"><ellipse cx="70" cy="166" rx="34" ry="12"/><ellipse cx="150" cy="184" rx="40" ry="14"/><ellipse cx="250" cy="162" rx="36" ry="12"/><ellipse cx="330" cy="188" rx="38" ry="13"/><ellipse cx="200" cy="206" rx="42" ry="12"/></g>' +
+      '<g fill="#F2B7C4"><ellipse cx="70" cy="154" rx="10" ry="7"/><ellipse cx="250" cy="150" rx="9" ry="6"/><ellipse cx="330" cy="176" rx="10" ry="7"/><ellipse cx="150" cy="172" rx="8" ry="6"/></g>' +
+      '<g fill="#FBE3EA"><ellipse cx="70" cy="152" rx="5" ry="3"/><ellipse cx="250" cy="148" rx="4" ry="3"/><ellipse cx="330" cy="174" rx="5" ry="3"/></g>' +
+      '<g stroke="#8A8660" stroke-width="3" stroke-linecap="round" fill="none"><path d="M20 220 Q28 180 16 144"/><path d="M38 220 Q44 186 32 160"/><path d="M378 220 Q370 182 384 150"/><path d="M360 220 Q354 190 366 168"/><path d="M120 220 Q126 196 118 176"/></g>' +
+      '<ellipse cx="16" cy="140" rx="5" ry="12" fill="#A99566"/><ellipse cx="384" cy="146" rx="5" ry="12" fill="#A99566"/>' +
+      '</svg>',
     pending: '<svg class="photo-svg" viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
       '<defs><linearGradient id="sc-pend" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F3DFC4"/><stop offset="1" stop-color="#E8C59B"/></linearGradient></defs>' +
       '<rect width="400" height="220" fill="url(#sc-pend)"/>' +
@@ -1623,7 +1788,8 @@
     LH.pinLayer.clearLayers();
     S.spots.forEach(function (sp) {
       const locked = spotLocked(sp);
-      const offset = (sp.myRole ? 400 : 0) + (sp.state === 'open' ? 200 : 0) + (locked ? -40 : 0);
+      /* zoom 11에서 가까운 핀이 겹칠 때는 예언(행동 가능한) 핀이 위로 오게 해 탭하기 쉽게 한다 */
+      const offset = (sp.myRole ? 400 : 0) + (sp.state === 'open' ? 200 : 0) + (sp.role === 'prophet' ? 150 : 0) + (locked ? -20 : 0);
       const m = L.marker([sp.lat, sp.lng], {
         icon: L.divIcon({ className: 'dhk-mk', html: pinHTML(sp), iconSize: [44, 44], iconAnchor: [22, 22] }),
         keyboard: true, title: sp.title + ' (' + ZONES[sp.zone].name + (locked ? ' 잠김' : '') + ')', zIndexOffset: offset
@@ -1648,7 +1814,7 @@
     return '<button type="button" class="quest-card' + (locked ? ' is-locked' : '') + '" data-action="open-spot" data-id="' + sp.id + '">' +
       '<span class="quest-thumb">' + photoMarkup(sp) + (locked ? '<span class="thumb-lock">🔒 Lv.2</span>' : '') + '</span>' +
       '<span class="quest-info">' +
-      '<span class="quest-tags"><span class="role-stamp sm role-prophet">' + (open ? '🔥' : '🔮') + ' 예언자</span><span class="zone-chip">' + ZONES[sp.zone].name + '</span>' + (sp.myRole ? '<span class="tag tag-mine">내 예언</span>' : '') + '</span>' +
+      '<span class="quest-tags"><span class="role-stamp sm role-prophet">' + (open ? '🔥' : '🔮') + ' 예언자</span><span class="zone-chip">' + ZONES[sp.zone].name + '</span>' + (sp.myRole ? '<span class="tag tag-mine">내 예언</span>' : '') + (sp.sample ? '<span class="tag tag-sample">예시 샘플</span>' : '') + '</span>' +
       '<span class="quest-title" style="display:block">' + esc(sp.title) + '</span>' +
       status +
       '</span></button>';
@@ -1811,6 +1977,7 @@
         '<span class="cut-photo">' + photoMarkup(sp) +
         '<span class="role-stamp sm role-' + c.role + '">' + c.stamp + '</span>' +
         (locked ? '<span class="cut-lock">🔒 Lv.2</span>' : '') +
+        (sp.sample ? '<span class="cut-sample">예시 샘플</span>' : '') +
         '</span>' +
         '<span class="cut-body">' +
         '<span class="cut-title" style="display:block">' + esc(sp.title) + '</span>' +
@@ -1854,10 +2021,16 @@
       if (sp.state === 'open') t += ' · 공감 ' + (sp.agree || 0) + '/' + (sp.need || 2) + ' · 🔥 오픈';
       return t;
     }
-    const parts = [];
-    if (sp.original) parts.push('원조 ' + (sp.role === 'pioneer' ? '개척자' : '콜럼버스') + ' ' + sp.original);
-    if (sp.lord) parts.push('현직 영주 ' + sp.lord);
-    return parts.join(' · ');
+    /* 좋아요·현직 영주·원조는 아래 stat-row 한 곳에서만 보여 준다 — 같은 정보가 세 번 반복되던 중복 제거 (2026-12-22) */
+    return '';
+  }
+
+  function spotFactsHTML(sp) {
+    const rows = [];
+    if (sp.addr) rows.push('<div class="fact-row"><span class="fact-ic">📍</span><span><b>주소·진입점</b> ' + esc(sp.addr) + '</span></div>');
+    if (sp.caveat) rows.push('<div class="fact-row"><span class="fact-ic">⚠️</span><span><b>접근·주의</b> ' + esc(sp.caveat) + '</span></div>');
+    if (sp.source) rows.push('<div class="fact-row"><span class="fact-ic">🗂️</span><span><b>출처</b> ' + esc(sp.source) + '</span></div>');
+    return rows.length ? '<div class="spot-facts">' + rows.join('') + '</div>' : '';
   }
 
   function sheetStats(sp) {
@@ -1931,13 +2104,8 @@
         '<p class="act-note">현직 영주는 30일 좋아요 1위. 좋아요 1개당 +2 XP(2배 부스터면 +4 XP)가 들어와요.</p>';
     }
 
-    // someone else's pioneer / lord spot, unlocked
-    return '<div class="lord-box">' +
-      '<div><span class="lord-cap">현직 영주</span><strong>👑 ' + esc(sp.lord || '—') + '</strong></div>' +
-      '<div><span class="lord-cap">원조 ' + (sp.role === 'pioneer' ? '개척자' : '콜럼버스') + '</span><strong>' + esc(sp.original || '—') + '</strong></div>' +
-      '<div><span class="lord-cap">좋아요</span><strong>♥ ' + (sp.likes || 0) + '</strong></div>' +
-      '</div>' +
-      '<button type="button" class="btn btn-primary block lg" data-action="open-challenge" data-id="' + sp.id + '">👑 영주 도전 — 최신 직찍으로 더 높은 좋아요 받기</button>' +
+    // someone else's pioneer / lord spot, unlocked — 좋아요·현직 영주·원조는 위 stat-row 한 곳에서만 보여 준다 (중복 제거, 2026-12-22)
+    return '<button type="button" class="btn btn-primary block lg" data-action="open-challenge" data-id="' + sp.id + '">👑 영주 도전 — 최신 직찍으로 더 높은 좋아요 받기</button>' +
       '<button type="button" class="btn btn-soft block" data-action="like-give" data-id="' + sp.id + '">👍 좋아요 누르기 (테스트 +1)</button>' +
       '<p class="act-note">도전 사진을 올리면 좋아요가 현직 영주(' + (sp.likes || 0) + ')를 넘어서며 영주 자리를 탈환해요.</p>';
   }
@@ -1956,7 +2124,9 @@
     if (sp.levelTag) chips.push('<span class="tag tag-gold">' + esc(sp.levelTag) + '</span>');
     if (sp.myRole) chips.push('<span class="tag tag-mine">내 역할 · ' + ROLES[sp.myRole].name + '</span>');
     if (sp.gps) chips.push('<span class="tag tag-gps">📍 실제 GPS 좌표 · 로컬 테스트 저장</span>');
-    if (sp.role === 'pioneer' && !sp.levelTag) chips.push('<span class="tag tag-gold">🚩 개척자 등록</span>');
+    if (sp.role === 'pioneer' && !sp.levelTag && !sp.sample) chips.push('<span class="tag tag-gold">🚩 개척자 등록</span>');
+    if (sp.sample) chips.push('<span class="tag tag-sample">예시 샘플</span>');
+    if (sp.coordPending) chips.push('<span class="tag tag-pending">좌표 확인 예정</span>');
     root.innerHTML =
       '<div class="sheet-backdrop" data-action="close-sheet"></div>' +
       '<div class="sheet" role="dialog" aria-modal="true" aria-label="' + esc(sp.title) + '">' +
@@ -1969,8 +2139,10 @@
       '<div class="sheet-body">' +
       '<h2 class="sheet-title">' + esc(sp.title) + '</h2>' +
       (chips.length ? '<div class="sheet-chips">' + chips.join('') + '</div>' : '') +
-      '<p class="sheet-meta">' + esc(metaLine(sp)) + '</p>' +
+      (sp.sample ? '<p class="sheet-sample-note">🧪 예시 샘플 — 아직 현장 직찍·GPS로 검증되지 않은 시드 스팟이에요.' + (sp.coordPending ? ' 좌표는 지번 주소 지오코딩 기준이라 실제 촬영 지점과 다를 수 있어요.' : '') + '</p>' : '') +
+      (metaLine(sp) ? '<p class="sheet-meta">' + esc(metaLine(sp)) + '</p>' : '') +
       (sp.memo ? '<p class="sheet-memo">' + esc(sp.memo) + '</p>' : '') +
+      spotFactsHTML(sp) +
       sheetStats(sp) +
       sheetActions(sp, locked) +
       '</div></div></div>';
@@ -3051,7 +3223,7 @@
     try {
       const map = L.map(host, {
         zoomControl: false, attributionControl: true, minZoom: 11, maxZoom: 18,
-        center: [35.395, 129.155], zoom: 13
+        center: [35.407, 129.187], zoom: 11
       });
       LH.map = map;
       if (map.attributionControl) map.attributionControl.setPrefix(false);

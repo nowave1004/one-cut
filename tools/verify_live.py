@@ -543,11 +543,11 @@ with sync_playwright() as p:
           after['done'] == '1' and after['keys'] == ['dhk2:obDone'] and after['overlayHidden'] and after['overlayHtml'] == 0 and
           after['obLock'] is False and after['active'] is False and after['stream'] is None and
           after['spotsLS'] is None and after['xpLS'] is None, after)
-    check('ZERO JUNK DATA: spots.length === 10 (exact seed ids), xp === 0, no myRole/photoData, badges off, 덕계동 only',
-          after['spots'] == 10 and after['ids'] == 'd1,d2,d3,d4,p1,p2,p3,s1,s2,s3' and after['xp'] == 0 and after['mySpots'] == 0 and
+    check('ZERO JUNK DATA: spots.length === 10 (V2 seed ids w01~w10), xp === 0, no myRole/photoData, badges off, 덕계동 only',
+          after['spots'] == 10 and after['ids'] == 'w01,w02,w03,w04,w05,w06,w07,w08,w09,w10' and after['xp'] == 0 and after['mySpots'] == 0 and
           after['photoData'] == 0 and after['bad'] == 0 and after['boosterUntil'] == 0 and after['unlocked'] == ['deokgye'] and after['starter'] == 'deokgye', after)
-    check('clean real map render: 10 pins, 6 locked, no mine pins, 덕계 open / 평산·서창 locked, 390px no overflow',
-          after['pins'] == 10 and after['lockedPins'] == 6 and after['minePins'] == 0 and
+    check('clean real map render: 10 pins, 5 locked, no mine pins, 덕계 open / 평산·서창 locked, 390px no overflow',
+          after['pins'] == 10 and after['lockedPins'] == 5 and after['minePins'] == 0 and
           'locked-deokgye' not in after['mapCls'] and 'locked-pyeongsan' in after['mapCls'] and 'locked-seochang' in after['mapCls'] and after['sw'] <= 390, after)
     check('OSM tiles 4/4 loaded after entering clean map', tiles['tileCount'] >= 4 and tiles['loaded'] == tiles['tileCount'] and tiles['broken'] == 0, tiles)
     check('warm toast: 🎉 체험 완료! 이제 진짜 첫 한 컷을 남겨 보세요!',
@@ -868,9 +868,11 @@ with sync_playwright() as p:
     })""")
     check('zero horizontal overflow at 390px', layout['scrollWidth'] <= 390 and layout['bodyScrollWidth'] <= 390, layout['scrollWidth'])
     check('10 pins rendered on real map', layout['pins'] == 10, layout['pins'])
-    check('6 locked pins (평산 3 + 서창 3)', layout['lockedPins'] == 6, layout['lockedPins'])
+    check('5 locked pins (평산 2 + 서창 3; 소주·기장·울주 5곳은 항상 열림)', layout['lockedPins'] == 5, layout['lockedPins'])
     check('initial: 덕계 open / 평산·서창 locked', 'locked-deokgye' not in layout['mapClasses'] and 'locked-pyeongsan' in layout['mapClasses'] and 'locked-seochang' in layout['mapClasses'], layout['mapClasses'])
-    check('initial zoom 13 (covers 덕계·평산·서창)', layout['mapZoom'] == 13, layout['mapZoom'])
+    check('initial zoom 11 (covers V2 웅상권 10 spots — 회야댐~병산저수지)', layout['mapZoom'] == 11, layout['mapZoom'])
+    vb = page.evaluate("""() => { const b = window.__dhk.map.getBounds(); return window.__dhk.state.spots.every(s => b.contains([s.lat, s.lng])); }""")
+    check('initial map bounds contain all 10 V2 spot coordinates', vb is True, vb)
     check('OSM attribution shown', 'OpenStreetMap' in layout['attrib'], layout['attrib'])
     res['layout'] = layout
     page.screenshot(path=os.path.join(SHOTS, 'one-cut-ob-map-clean.png'))
@@ -878,7 +880,7 @@ with sync_playwright() as p:
     # 🔒 배지 ↔ 한글 라벨 겹침 0 (기하 검사)
     ll = lock_label_clear(page)
     hits = [x for x in ll if x['hit']]
-    check('locked pin 🔒 badges do not overlap any Korean label (6 locked pins)', len(ll) == 6 and len(hits) == 0, {'checked': len(ll), 'hits': hits})
+    check('locked pin 🔒 badges do not overlap any Korean label (5 locked pins)', len(ll) == 5 and len(hits) == 0, {'checked': len(ll), 'hits': hits})
 
     # 360×780 좁은 화면: 넘침 0 + 헤더 ? 체험 pill이 화면 안에
     page.set_viewport_size({'width': 360, 'height': 780})
@@ -892,8 +894,93 @@ with sync_playwright() as p:
     page.set_viewport_size({'width': 390, 'height': 844})
     page.wait_for_timeout(500)
 
+    # ---- V2 (2026-12-22): 360×800 primary — overflow 0, map-hint sits above tabbar, mentions 예시 샘플 ----
+    page.set_viewport_size({'width': 360, 'height': 800})
+    page.wait_for_timeout(500)
+    lay800 = page.evaluate("""() => {
+      const h = document.querySelector('.map-hint').getBoundingClientRect();
+      const t = document.querySelector('.tabbar').getBoundingClientRect();
+      return {iw: window.innerWidth, sw: document.documentElement.scrollWidth, bsw: document.body.scrollWidth,
+              hint: {t: h.top, b: h.bottom}, tabTop: t.top, gap: t.top - h.bottom,
+              sampleHint: document.querySelector('.map-hint').textContent.includes('예시 샘플'),
+              pins: document.querySelectorAll('.dhk-pin').length};
+    }""")
+    check('V2 360×800: zero horizontal overflow, 10 pins, map-hint fully above tabbar (gap > 0) and mentions 예시 샘플',
+          lay800['sw'] <= 360 and lay800['bsw'] <= 360 and lay800['gap'] > 0 and lay800['sampleHint'] and lay800['pins'] == 10, lay800)
+    page.screenshot(path=os.path.join(SHOTS, 'one-cut-v2-map-360x800.png'))
+    page.set_viewport_size({'width': 390, 'height': 844})
+    page.wait_for_timeout(500)
+
+    # ---- V2: 스팟 상세 카드 — 좋아요/현직 영주/원조 한 번만 + 예시 샘플/좌표 확인 예정 배지 + 주소·주의·출처 ----
+    def sheet_v2(pg):
+        return pg.evaluate("""() => {
+          const sh = document.querySelector('#sheetRoot .sheet');
+          if (!sh) return null;
+          const labels = Array.from(sh.querySelectorAll('.stat-box .k, .lord-cap')).map(e => e.textContent.trim());
+          return {title: (sh.querySelector('.sheet-title') || {}).textContent || '',
+                  zone: (sh.querySelector('.zone-chip') || {}).textContent || '',
+                  chips: Array.from(sh.querySelectorAll('.sheet-chips .tag')).map(e => e.textContent.trim()),
+                  sampleTag: (sh.querySelector('.tag-sample') || {}).textContent || '',
+                  pendingTag: (sh.querySelector('.tag-pending') || {}).textContent || '',
+                  statRows: sh.querySelectorAll('.stat-row').length,
+                  lordBoxes: sh.querySelectorAll('.lord-box').length,
+                  labels: labels,
+                  meta: !!sh.querySelector('.sheet-meta'),
+                  memo: (sh.querySelector('.sheet-memo') || {}).textContent || '',
+                  facts: !!sh.querySelector('.spot-facts'),
+                  factText: (sh.querySelector('.spot-facts') || {}).innerText || '',
+                  sampleNote: (sh.querySelector('.sheet-sample-note') || {}).textContent || '',
+                  banner: (sh.querySelector('.lock-banner') || {}).textContent || '',
+                  sw: document.documentElement.scrollWidth};
+        }""")
+
+    page.locator('.dhk-pin[data-spot="w08"]').click(force=True)
+    page.wait_for_selector('#sheetRoot .sheet', timeout=5000)
+    page.wait_for_timeout(450)
+    w08 = sheet_v2(page)
+    check('V2 w08 detail (unlocked pioneer, 기장 정관): 좋아요/현직 영주/원조 stat-row 1회만 · lord-box 0 · meta 줄 없음 (중복 제거)',
+          w08['title'] == '병산저수지 벚·물·곰 테마길' and w08['zone'] == '기장 정관' and w08['statRows'] == 1 and w08['lordBoxes'] == 0 and
+          w08['labels'] == ['좋아요', '현직 영주', '원조'] and w08['meta'] is False and w08['banner'] == '' and w08['sw'] <= 390, w08)
+    check('V2 w08 detail: 예시 샘플 배지 · 좌표 확인 예정 없음( PDF 좌표) · 주소/주의/출처 facts 표시',
+          w08['sampleTag'] == '예시 샘플' and w08['pendingTag'] == '' and w08['facts'] and
+          '기장군 정관읍 병산리 589-3' in w08['factText'] and 'V2 PDF 좌표 확인' in w08['factText'] and '예시 샘플' in w08['sampleNote'], w08)
+    page.locator('#sheetRoot .sheet-close').click()
+    page.wait_for_timeout(300)
+
+    page.locator('.dhk-pin[data-spot="w02"]').click(force=True)
+    page.wait_for_selector('#sheetRoot .sheet', timeout=5000)
+    page.wait_for_timeout(450)
+    w02 = sheet_v2(page)
+    check('V2 w02 detail (locked lord, 서창동): stat-row 1회만 · lord-box 0 · 서창동 잠김 banner · 예시 샘플 + 좌표 확인 예정 배지',
+          w02['title'] == '명곡소류지·시명골 출렁다리' and w02['zone'] == '서창동 · 🔒' and w02['statRows'] == 1 and w02['lordBoxes'] == 0 and
+          w02['labels'] == ['좋아요', '현직 영주', '원조'] and w02['meta'] is False and '서창동 잠김' in w02['banner'] and
+          w02['sampleTag'] == '예시 샘플' and w02['pendingTag'] == '좌표 확인 예정' and
+          '지번 주소 지오코딩' in w02['factText'] and '지번 주소 지오코딩' in w02['sampleNote'], w02)
+    page.locator('#sheetRoot .sheet-close').click()
+    page.wait_for_timeout(300)
+
+    # quest tab: V2 prophet list + sample badges
+    page.locator('.tab-btn[data-tab="quest"]').click()
+    page.wait_for_timeout(400)
+    qt = page.evaluate("""() => ({cards: document.querySelectorAll('#questBody .quest-card').length,
+        sampleTags: document.querySelectorAll('#questBody .tag-sample').length,
+        titles: Array.from(document.querySelectorAll('#questBody .quest-title')).map(e => e.textContent),
+        text: document.getElementById('questBody').innerText})""")
+    check('V2 quest tab 내 동네: 회야댐(w10)·미타암(w01) 2 cards with 예시 샘플 badges',
+          qt['cards'] == 2 and qt['sampleTags'] == 2 and any('천성산 미타암 전망대' in t for t in qt['titles']) and
+          any('회야댐' in t for t in qt['titles']), qt)
+    page.locator('.seg-btn[data-filter="locked"]').click()
+    page.wait_for_timeout(300)
+    ql = page.evaluate("""() => ({cards: document.querySelectorAll('#questBody .quest-card').length,
+        sampleTags: document.querySelectorAll('#questBody .tag-sample').length,
+        text: document.getElementById('questBody').innerText})""")
+    check('V2 quest tab 잠긴 동네 구경: 당촌교(w03·서창)·장흥저수지(w05·평산) 2 cards with 예시 샘플 badges',
+          ql['cards'] == 2 and ql['sampleTags'] == 2 and '당촌교' in ql['text'] and '장흥저수지' in ql['text'], ql)
+    page.locator('.tab-btn[data-tab="map"]').click()
+    page.wait_for_timeout(350)
+
     # locked pin view-only
-    page.locator('.dhk-pin[data-spot="p1"]').click(force=True)
+    page.locator('.dhk-pin[data-spot="w05"]').click(force=True)
     page.wait_for_selector('#sheetRoot .sheet', timeout=5000)
     page.wait_for_timeout(450)
     locked = page.evaluate("""() => ({
@@ -907,9 +994,14 @@ with sync_playwright() as p:
     page.locator('#sheetRoot .sheet-close').click()
     page.wait_for_timeout(300)
 
-    # d1 외산공원 → 공감 +1 → 콜럼버스 (+50)
-    page.locator('.dhk-pin[data-spot="d1"]').click(force=True)
+    # w01 천성산 미타암 전망대 → 공감 +1 → 콜럼버스 (+50)
+    page.locator('.dhk-pin[data-spot="w01"]').click(force=True)
     page.wait_for_selector('#sheetRoot [data-action="concede"]', timeout=5000)
+    page.wait_for_timeout(300)
+    w01s = sheet_v2(page)
+    check('V2 w01 detail: 소주동 · 예시 샘플(좌표 확인 예정 없음) · prophet meta 줄 · V2 PDF 좌표 출처',
+          w01s['title'] == '천성산 미타암 전망대' and w01s['zone'] == '소주동' and w01s['sampleTag'] == '예시 샘플' and w01s['pendingTag'] == '' and
+          w01s['meta'] is True and 'V2 PDF 좌표 확인' in w01s['factText'] and w01s['banner'] == '', w01s)
     page.locator('#sheetRoot [data-action="concede"]').click()
     page.wait_for_selector('#sheetRoot [data-action="open-columbus"]', timeout=5000)
     check('공감 +1 opens the prophecy quest', True)
@@ -925,7 +1017,7 @@ with sync_playwright() as p:
     page.wait_for_timeout(250)
 
     # ★ 리플레이 진행 보존: 실제 진행(+50 XP, d1 콜럼버스) 상태에서 '? 체험' 전체 리플레이 → 진행 그대로
-    before_replay = page.evaluate("""() => { const s = window.__dhk.state; const d1 = s.spots.find(x => x.id === 'd1');
+    before_replay = page.evaluate("""() => { const s = window.__dhk.state; const d1 = s.spots.find(x => x.id === 'w01');
       return {xp: s.xp, spots: s.spots.length, d1role: d1.role, d1mine: d1.myRole, unlocked: s.unlocked.slice(),
               mySpots: s.spots.filter(x => x.myRole).length, pins: document.querySelectorAll('.dhk-pin').length, keys: Object.keys(localStorage).sort()}; }""")
     page.locator('.topbar [data-action="ob-open"]').click()
@@ -947,11 +1039,11 @@ with sync_playwright() as p:
     page.locator('[data-action="ob-finish"]').click()
     page.wait_for_function("() => document.getElementById('obOverlay').hidden === true", timeout=3000)
     page.wait_for_timeout(500)
-    after_replay = page.evaluate("""() => { const s = window.__dhk.state; const d1 = s.spots.find(x => x.id === 'd1');
+    after_replay = page.evaluate("""() => { const s = window.__dhk.state; const d1 = s.spots.find(x => x.id === 'w01');
       return {xp: s.xp, spots: s.spots.length, d1role: d1.role, d1mine: d1.myRole, unlocked: s.unlocked.slice(),
               mySpots: s.spots.filter(x => x.myRole).length, pins: document.querySelectorAll('.dhk-pin').length, keys: Object.keys(localStorage).sort(),
               done: localStorage.getItem('dhk2:obDone')}; }""")
-    check('? 체험 full replay on real progress (+50 XP, d1 콜럼버스) does NOT erase or alter progress',
+    check('? 체험 full replay on real progress (+50 XP, w01 콜럼버스) does NOT erase or alter progress',
           before_replay['xp'] == 50 and after_replay['xp'] == 50 and after_replay['spots'] == before_replay['spots'] == 10 and
           after_replay['d1role'] == 'columbus' and after_replay['d1mine'] == 'columbus' and after_replay['mySpots'] == 1 and
           after_replay['unlocked'] == before_replay['unlocked'] == ['deokgye'] and after_replay['pins'] == before_replay['pins'] == 10 and
@@ -992,15 +1084,15 @@ with sync_playwright() as p:
       lockedPins: document.querySelectorAll('.dhk-pin.is-locked').length
     })""")
     check('starter switch → 서창동', sw['starter'] == 'seochang' and sw['unlocked'] == ['seochang'], sw)
-    check('map overlays update live for starter (덕계·평산 locked, 서창 open)',
-          'locked-deokgye' in sw['classes'] and 'locked-pyeongsan' in sw['classes'] and 'locked-seochang' not in sw['classes'] and sw['lockedPins'] == 8, sw)
+    check('map overlays update live for starter (덕계·평산 locked, 서창 open; 평산 2 + 덕계 테스트 스팟 1 = 3 pins locked)',
+          'locked-deokgye' in sw['classes'] and 'locked-pyeongsan' in sw['classes'] and 'locked-seochang' not in sw['classes'] and sw['lockedPins'] == 3, sw)
 
     # tap on real map to drop a prophecy pin (pick mode)
     page.locator('.map-cta [data-action="open-prophecy"]').click()
     page.wait_for_timeout(350)
     bar_visible = page.evaluate("() => !document.getElementById('pickBar').hidden")
     check('📍 예언 깃발 → map pick bar appears', bar_visible)
-    page.locator('.dhk-pin[data-spot="p1"]').click(force=True)
+    page.locator('.dhk-pin[data-spot="w05"]').click(force=True)
     page.wait_for_timeout(300)
     still_pick = page.evaluate("() => window.__dhk.ui.pickMode === true && document.getElementById('pickBar').hidden === false && window.__dhk.ui.sheetSpot === null")
     check('tap on locked 동네 rejected, pick mode stays', still_pick)
@@ -1031,9 +1123,11 @@ with sync_playwright() as p:
     nr = page.evaluate("""() => ({
       active: document.getElementById('tab-narouter').classList.contains('is-active'),
       cuts: document.querySelectorAll('#cutGrid .cut-card').length,
+      sampleBadges: document.querySelectorAll('#cutGrid .cut-sample').length,
       title: (document.querySelector('#narouterBody .nr-title') || {}).textContent || ''
     })""")
-    check('나·루터 tab shows 4-cut preview', nr['active'] and nr['cuts'] == 4 and '오늘의 나루터' in nr['title'], nr)
+    check('나·루터 tab shows 4-cut preview with 예시 샘플 badges on all 4 V2 seed cards',
+          nr['active'] and nr['cuts'] == 4 and nr['sampleBadges'] == 4 and '오늘의 나루터' in nr['title'], nr)
     page.locator('#cutGrid .cut-card').first.click()
     page.wait_for_timeout(350)
     check('4-cut card select shows action', page.locator('#cutAction').count() == 1)
@@ -1073,7 +1167,23 @@ with sync_playwright() as p:
           const tab = R(document.querySelector('.tabbar'));
           const ctl = Array.from(document.querySelectorAll('.map-controls button')).map(R);
           const cta = Array.from(document.querySelectorAll('.map-cta .btn')).map(R);
+          const hint = document.querySelector('.map-hint');
+          const hr = hint ? R(hint) : null;
+          const hintVis = !!(hint && getComputedStyle(hint).display !== 'none' && hr.w > 0);
+          const overlaps = [];
+          if (!chip.hidden) {
+            const els = Array.from(document.querySelectorAll('#app button, #app .map-hint, #app .legend, #app .tabbar, #app .btn, #toastRoot .toast'));
+            for (const e of els) {
+              if (e === chip || chip.contains(e) || e.contains(chip)) continue;
+              const cs = getComputedStyle(e);
+              if (cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0') continue;
+              const rr = R(e);
+              if (rr.w <= 0 || rr.h <= 0 || rr.b < 0 || rr.t > window.innerHeight) continue;
+              if (hit(cr, rr)) overlaps.push(((e.className || e.tagName) + '').slice(0, 28) + ':' + (e.textContent || '').trim().slice(0, 16));
+            }
+          }
           return {btn: br, btnText: btn.textContent.trim(), btnHidden: btn.hidden, map, chip: cr, chipHidden: chip.hidden, tab, ctl, cta,
+                  hintVis: hintVis, chipHintHit: hintVis && !!hr && hit(cr, hr), overlaps: overlaps,
                   btnCtlHit: ctl.some(c => hit(br, c)), chipTabHit: hit(cr, tab), chipCtaHit: cta.some(c => hit(cr, c)),
                   btnInMap: br.l >= map.l - 0.5 && br.r <= map.r + 0.5 && br.t >= map.t - 0.5 && br.b <= map.b + 0.5,
                   chipInVp: cr.l >= -0.5 && cr.r <= window.innerWidth + 0.5 && cr.t >= 0 && cr.b <= window.innerHeight + 0.5,
@@ -1128,20 +1238,30 @@ with sync_playwright() as p:
 
     gpage.wait_for_timeout(1900)  # let the locate toast fade so the live screenshot shows the clean chip
     g390 = gps_geom(gpage)
-    check('GPS 390×844: 📍 내 위치 + chip do not overlap map controls / map-cta / tabbar, inside viewport, no overflow',
-          g390['btnInMap'] and not g390['btnCtlHit'] and not g390['chipTabHit'] and not g390['chipCtaHit'] and
-          g390['chipAboveTab'] and g390['chipInVp'] and g390['sw'] <= 390, g390)
+    check('GPS 390×844: 📍 내 위치 + chip do not overlap map controls / map-cta / tabbar / any visible text-button, inside viewport, no overflow',
+          g390['btnInMap'] and not g390['btnCtlHit'] and not g390['chipTabHit'] and not g390['chipCtaHit'] and not g390['chipHintHit'] and
+          len(g390['overlaps']) == 0 and g390['chipAboveTab'] and g390['chipInVp'] and g390['sw'] <= 390, g390)
     shot_gps = os.path.join(SHOTS, 'one-cut-gps-live.png')
     gpage.screenshot(path=shot_gps)
     res['shots']['gps_live'] = shot_gps
+
+    # 360×800 primary (2026-12-22) — bottom floating chip must not overlap map-hint text / buttons / tabbar
+    gpage.set_viewport_size({'width': 360, 'height': 800})
+    gpage.wait_for_timeout(600)
+    g800 = gps_geom(gpage)
+    check('GPS 360×800 primary: bottom chip 0 overlap with text/buttons (map-hint hidden while chip on), above tabbar, inside viewport, no overflow',
+          g800['btnInMap'] and not g800['btnCtlHit'] and not g800['chipTabHit'] and not g800['chipCtaHit'] and not g800['chipHintHit'] and
+          len(g800['overlaps']) == 0 and g800['chipAboveTab'] and g800['chipInVp'] and g800['sw'] <= 360 and
+          g800['chip']['t'] >= g800['cta'][0]['b'], g800)
+    gpage.screenshot(path=os.path.join(SHOTS, 'one-cut-v2-gps-360x800.png'))
 
     # 360×780 button overlap check
     gpage.set_viewport_size({'width': 360, 'height': 780})
     gpage.wait_for_timeout(500)
     g360 = gps_geom(gpage)
-    check('GPS 360×780: 📍 내 위치 + chip 0 overlap with controls / map-cta / tabbar, inside viewport, no overflow',
-          g360['btnInMap'] and not g360['btnCtlHit'] and not g360['chipTabHit'] and not g360['chipCtaHit'] and
-          g360['chipAboveTab'] and g360['chipInVp'] and g360['sw'] <= 360, g360)
+    check('GPS 360×780: 📍 내 위치 + chip 0 overlap with controls / map-cta / tabbar / text, inside viewport, no overflow',
+          g360['btnInMap'] and not g360['btnCtlHit'] and not g360['chipTabHit'] and not g360['chipCtaHit'] and not g360['chipHintHit'] and
+          len(g360['overlaps']) == 0 and g360['chipAboveTab'] and g360['chipInVp'] and g360['sw'] <= 360, g360)
     gpage.set_viewport_size({'width': 390, 'height': 844})
     gpage.wait_for_timeout(450)
 
